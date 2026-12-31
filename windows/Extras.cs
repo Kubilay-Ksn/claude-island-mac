@@ -10,6 +10,14 @@ using System.Web.Script.Serialization;
 
 namespace ClaudeIsland
 {
+    // Deutsch oder Englisch. Ohne eigene Wahl im Menü gilt die Sprache von Windows
+    static class Wort
+    {
+        public static string Wahl;      // "de", "en" oder null
+        public static bool Englisch { get { return (Wahl ?? System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) != "de"; } }
+        public static string S(string deutsch, string englisch) { return Englisch ? englisch : deutsch; }
+    }
+
     // Was heute fertig wurde: nur Titel, Beginn und Ende
     class Tagebuch
     {
@@ -25,13 +33,13 @@ namespace ClaudeIsland
             try
             {
                 var o = J.Parse(File.ReadAllText(d, Encoding.UTF8)); if (o == null) return; Gezeigt = J.Str(o, "gezeigt") ?? "";
-                foreach (var x in J.List(o, "fertig")) alle.Add(new Eintrag { Titel = J.Str(x, "titel") ?? "Aufgabe", Beginn = Beobachter.Epoche.AddMilliseconds(J.Num(x, "beginn")), Ende = Beobachter.Epoche.AddMilliseconds(J.Num(x, "ende")) });
+                foreach (var x in J.List(o, "fertig")) alle.Add(new Eintrag { Titel = J.Str(x, "titel") ?? Wort.S("Aufgabe", "Task"), Beginn = Beobachter.Epoche.AddMilliseconds(J.Num(x, "beginn")), Ende = Beobachter.Epoche.AddMilliseconds(J.Num(x, "ende")) });
             }
             catch { }
         }
         public void Merke(string titel, DateTime beginn, DateTime ende)
         {
-            if (ende < beginn) beginn = ende; alle.Add(new Eintrag { Titel = titel ?? "Aufgabe", Beginn = beginn, Ende = ende }); Sichere();
+            if (ende < beginn) beginn = ende; alle.Add(new Eintrag { Titel = titel ?? Wort.S("Aufgabe", "Task"), Beginn = beginn, Ende = ende }); Sichere();
         }
         public void Sichere()
         {
@@ -46,7 +54,7 @@ namespace ClaudeIsland
         {
             var g = alle.Where(e => Tag(e.Ende) == Tag(DateTime.UtcNow)).GroupBy(e => e.Titel).Select(x => new { x.Key, Zeit = TimeSpan.FromSeconds(x.Sum(e => (e.Ende - e.Beginn).TotalSeconds)) }).OrderByDescending(x => x.Zeit).ToList();
             var s = string.Join("\n", g.Take(max).Select(x => dauer(x.Zeit) + "  " + Sprache.Kurz(x.Key, 42)).ToArray());
-            return g.Count > max ? s + "\nund " + (g.Count - max) + " weitere" : s;
+            return g.Count > max ? s + Wort.S("\nund ", "\nand ") + (g.Count - max) + Wort.S(" weitere", " more") : s;
         }
     }
 
@@ -116,12 +124,12 @@ namespace ClaudeIsland
         {
             get
             {
-                var s = new List<string>(); Fenster k = Kurz, w = Woche; if (Gilt(k)) s.Add("5 Std: " + Math.Round(k.Prozent) + " %, neu " + Wann(k.Neu)); if (Gilt(w)) s.Add("Woche: " + Math.Round(w.Prozent) + " %, neu " + Wann(w.Neu));
-                if (s.Count == 0) return null; int alt = (int)(DateTime.UtcNow - Vom).TotalMinutes; if (alt >= 60) s.Add("Stand vor " + (alt < 2880 ? alt / 60 + " Std" : alt / 1440 + " Tagen"));
+                var s = new List<string>(); Fenster k = Kurz, w = Woche; if (Gilt(k)) s.Add(Wort.S("5 Std: ", "5 h: ") + Math.Round(k.Prozent) + Wort.S(" %, neu ", " %, resets ") + Wann(k.Neu)); if (Gilt(w)) s.Add(Wort.S("Woche: ", "Week: ") + Math.Round(w.Prozent) + Wort.S(" %, neu ", " %, resets ") + Wann(w.Neu));
+                if (s.Count == 0) return null; int alt = (int)(DateTime.UtcNow - Vom).TotalMinutes; if (alt >= 60) s.Add(Wort.S("Stand vor ", "as of ") + (alt < 2880 ? alt / 60 + Wort.S(" Std", " h ago") : alt / 1440 + Wort.S(" Tagen", " days ago")));
                 return string.Join("  ·  ", s.ToArray());
             }
         }
-        static string Wann(DateTime utc) { var l = utc.ToLocalTime(); return l.Date == DateTime.Now.Date ? l.ToString("HH:mm") : l.ToString("ddd HH:mm", new System.Globalization.CultureInfo("de-DE")); }
+        static string Wann(DateTime utc) { var l = utc.ToLocalTime(); return l.Date == DateTime.Now.Date ? l.ToString("HH:mm") : l.ToString("ddd HH:mm", new System.Globalization.CultureInfo(Wort.S("de-DE", "en-US"))); }
     }
 
     static class Fassung

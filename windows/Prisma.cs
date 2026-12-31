@@ -91,17 +91,20 @@ namespace ClaudeIsland
             return o + (u - o) * fy;
         }
 
+        static int Helle(int p) { return ((p >> 16 & 255) * 77 + (p >> 8 & 255) * 150 + (p & 255) * 29) >> 8; }
         // So durchsichtig wie möglich, aber lesbar: genau so viel Tönung, wie die Schrift über diesem Hintergrund braucht. Wählt auch helle oder dunkle Schrift.
         public static float Toenung(int[] q, int qb, int qh, int x, int y, int b, int h, ref bool hell)
         {
-            var zahl = new int[256]; int n = 0, sx = Math.Max(1, b / 90), sy = Math.Max(1, h / 40);
-            for (int j = Math.Max(0, y); j < Math.Min(qh, y + h); j += sy) for (int i = Math.Max(0, x); i < Math.Min(qb, x + b); i += sx) { int p = q[j * qb + i]; zahl[((p >> 16 & 255) * 77 + (p >> 8 & 255) * 150 + (p & 255) * 29) >> 8]++; n++; }
+            var zahl = new int[256]; int n = 0, wirr = 0, sx = Math.Max(1, b / 90), sy = Math.Max(1, h / 40);
+            for (int j = Math.Max(0, y); j < Math.Min(qh, y + h); j += sy) for (int i = Math.Max(0, x); i < Math.Min(qb, x + b); i += sx) { int l = Helle(q[j * qb + i]); zahl[l]++; n++; if (i + 2 < qb && Math.Abs(l - Helle(q[j * qb + i + 2])) > 50) wirr++; }
             if (n == 0) return .3f;
             int summe = 0, unten = -1, oben = 255; for (int i = 0; i < 256; i++) { summe += zahl[i]; if (unten < 0 && summe > n * .08) unten = i; if (summe >= n * .92) { oben = i; break; } }
             const float dunkelZiel = .43f, hellZiel = .63f; float o = oben / 255f, u = unten / 255f;
             float dunkel = o <= dunkelZiel ? 0 : 1 - (dunkelZiel - .05f) / (o - .05f), licht = u >= hellZiel ? 0 : (hellZiel - u) / (1 - u);
             if (hell ? dunkel + .12f < licht : licht + .12f < dunkel) hell = !hell;      // nicht hin und her springen
-            return Math.Max(.05f, Math.Min(.62f, hell ? licht : dunkel));
+            // Liegt Text dahinter, stören dessen Buchstaben auch bei passender Helligkeit: dann dichter, auf großen Flächen mehr als in der kleinen Pille
+            float unruhe = Math.Min(1, Math.Max(0, (float)wirr / n - .015f) * 16), dicht = h * 3 > b ? .8f : .64f;
+            return Math.Max(.05f, Math.Max(Math.Min(.62f, hell ? licht : dunkel), unruhe * dicht));
         }
     }
 

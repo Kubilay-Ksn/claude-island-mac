@@ -95,6 +95,59 @@ namespace ClaudeIsland
         }
     }
 
+    // Der Klang dazu, komplett gerechnet: Beim Start plitscht jeder Tropfen einen Ton höher in die Island, am Ende schließt sich alles mit einem runden Blubb.
+    // Beim Beenden fällt der Ton mit, dann dumpfer Aufschlag, Spritzer und einzelne Tropfen, die nachrieseln.  Zeiten wie in Tropfenlauf.
+    static class Tropfenklang
+    {
+        const int R = 44100; static readonly double[] Leiter = { 1, 1.125, 1.25, 1.5, 1.6875 };      // Pentatonik, passt zu den Meldetönen
+        static double Ton(int i) { return Leiter[i % 5] * Math.Pow(2, i / 5); }
+
+        // Ein Wassertropfen: Die Luftblase darin wird kleiner, darum steigt der Ton kurz an
+        static void Plitsch(double[][] a, double ab, double f, double laut, double kurz, double hub, double seite)
+        {
+            int n0 = (int)(ab * R), n = (int)(7 / kurz * R); double l = Math.Sqrt(.5 - seite * .4), r = Math.Sqrt(.5 + seite * .4);
+            for (int i = 0; i < n && n0 + i < a[0].Length; i++)
+            {
+                double x = (double)i / R, p = 2 * Math.PI * f * (x + hub * (x + (Math.Exp(-x * 22) - 1) / 22)), v = laut * (1 - Math.Exp(-x * 700)) * Math.Exp(-x * kurz) * (Math.Sin(p) + .16 * Math.Sin(2 * p) * Math.Exp(-x * kurz));
+                a[0][n0 + i] += v * l; a[1][n0 + i] += v * r;
+            }
+        }
+
+        public static byte[] Wav(bool ende)
+        {
+            int n = (int)(R * (ende ? 2.75 : 2.6)); var a = new[] { new double[n], new double[n] }; var z = new Random(5);
+            if (!ende)
+            {
+                for (int i = 0; i < 18; i++) Plitsch(a, .82 + i * .045 + z.NextDouble() * .02, 329.63 * Ton(i * 11 / 17), .10 + .006 * i, 17 - i * .3, .5, (i % 2 == 0 ? -1 : 1) * (1 - i / 20.0));
+                Plitsch(a, 1.66, 164.81, .62, 7.5, .9, 0); Plitsch(a, 1.69, 659.26, .13, 5, .02, -.4); Plitsch(a, 1.72, 987.77, .10, 4.5, .02, .4);
+            }
+            else
+            {
+                double ph = 0; const double los = .26, auf = .88; for (int i = (int)(los * R); i < (int)(auf * R); i++) { double f = ((double)i / R - los) / (auf - los); ph += 2 * Math.PI * (820 - 600 * f * f) / R; double v = .10 * Math.Sin(ph) * Math.Sin(Math.PI * Math.Pow(f, 1.6)); a[0][i] += v; a[1][i] += v; }
+                // dumpfer Aufschlag
+                ph = 0; for (int i = 0; i < R / 2; i++) { double x = (double)i / R; ph += 2 * Math.PI * (52 + 110 * Math.Exp(-x * 26)) / R; double v = .75 * Math.Sin(ph) * (1 - Math.Exp(-x * 900)) * Math.Exp(-x * 11); int o = (int)(auf * R) + i; a[0][o] += v; a[1][o] += v; }
+                // Spritzer: weiches Rauschen, das dunkler wird
+                for (int c = 0; c < 2; c++) { double t1 = 0, t2 = 0, h = 0; for (int i = 0; i < R * 6 / 10; i++) { double x = (double)i / R, g = .10 + .34 * Math.Exp(-x * 9); t1 += (z.NextDouble() * 2 - 1 - t1) * g; t2 += (t1 - t2) * g; h += (t2 - h) * .05; a[c][(int)(auf * R) + i] += (t2 - h) * .85 * (1 - Math.Exp(-x * 350)) * Math.Exp(-x * 9.5); } }
+                Plitsch(a, auf + .05, 246.94, .34, 9, .9, 0);
+                for (int i = 0; i < 20; i++) { double q = i / 19.0; Plitsch(a, auf + .13 + .95 * Math.Pow(q, .85) + z.NextDouble() * .035, 493.88 * Ton(z.Next(9)), (.17 - .11 * q) * (.6 + .4 * z.NextDouble()), 24, .5, z.NextDouble() * 1.8 - .9); }
+            }
+            Raum(a); double max = 1e-9; foreach (var c in a) foreach (var v in c) max = Math.Max(max, Math.Abs(v));
+            var ms = new System.IO.MemoryStream(); var w = new System.IO.BinaryWriter(ms); var e = System.Text.Encoding.ASCII; w.Write(e.GetBytes("RIFF")); w.Write(36 + n * 4); w.Write(e.GetBytes("WAVEfmt ")); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(R); w.Write(R * 4); w.Write((short)4); w.Write((short)16); w.Write(e.GetBytes("data")); w.Write(n * 4);
+            for (int i = 0; i < n; i++) for (int c = 0; c < 2; c++) w.Write((short)(a[c][i] / max * .5 * Math.Min(1, (n - i) / (R * .25)) * 32767));
+            return ms.ToArray();
+        }
+
+        // Ein kleiner, heller Raum, damit es nicht trocken klingt
+        static void Raum(double[][] a)
+        {
+            int[] weg = { 1309, 1637, 1811, 1931 }; for (int c = 0; c < 2; c++)
+            {
+                var nass = new double[a[c].Length]; foreach (int d0 in weg) { int d = d0 + c * 37; var k = new double[d]; double t = 0; for (int i = 0, j = 0; i < nass.Length; i++) { double v = k[j]; t += (v - t) * .55; k[j] = a[c][i] + t * .74; nass[i] += v; if (++j == d) j = 0; } }
+                for (int i = 0; i < nass.Length; i++) a[c][i] += nass[i] * .07;
+            }
+        }
+    }
+
     class Tropfen : WF.NativeWindow
     {
         public string Fehler; public int Bilder; public double Dauer;
@@ -105,13 +158,15 @@ namespace ClaudeIsland
         }
 
         // bild(t) liefert die Tropfen oder null am Ende.  fertig läuft in diesem Faden, danach bleibt das letzte Bild noch kurz stehen.
-        public void Spiele(Func<double, List<Blase>> bild, float k, Action fertig, int nachklang)
+        public void Spiele(Func<double, List<Blase>> bild, float k, bool ende, bool klang, Action fertig, int nachklang)
         {
             Prisma.ShowWindow(Handle, 4); SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0013);
             new Thread(() =>
             {
+                System.Media.SoundPlayer p = null; if (klang) try { p = new System.Media.SoundPlayer(new System.IO.MemoryStream(Tropfenklang.Wav(ende))); p.Load(); p.Play(); } catch { }
                 try { Lauf(bild, k); } catch (Exception ex) { Fehler = ex.Message; }
-                fertig(); if (nachklang > 0) Thread.Sleep(nachklang); Prisma.ShowWindow(Handle, 0);
+                if (ende && p != null) { Prisma.ShowWindow(Handle, 0); Thread.Sleep(450); }      // ausklingen lassen, mit dem Programm endet auch der Ton
+                fertig(); GC.KeepAlive(p); if (nachklang > 0) Thread.Sleep(nachklang); Prisma.ShowWindow(Handle, 0);
             }) { IsBackground = true, Name = "Tropfen", Priority = ThreadPriority.AboveNormal }.Start();
         }
 
