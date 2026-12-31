@@ -1,0 +1,8 @@
+02:49:49.0 GLAS True
+02:49:50.4 MODUS Kompakt Pille 140x34 Fenster 62
+02:49:53.5 MODUS Kompakt Pille 140x34 Fenster 62
+02:49:53.9 MELDUNG Wartet | Seite bauen | npm test
+02:49:54.7 MODUS Meldung Pille 432x140 Fenster 560
+02:49:55.1 LAST Glas True, hell False, Fensterhöhe 560, CPU 718
+02:49:56.8 ANTWORT nein  | geschickt True
+02:49:57.5 MODUS Kompakt Pille 193x34 Fenster 62
