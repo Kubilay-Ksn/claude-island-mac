@@ -181,4 +181,50 @@ namespace ClaudeIsland
         // Offizieller Link der Claude-App: neue Claude-Code-Sitzung mit vorausgefülltem Text
         public static string Link(string text) { return "claude://code/new?q=" + Uri.EscapeDataString(text.Trim()); }
     }
+
+    // Mit Claude auf und zu: Läuft die Claude-App oder Claude Code im Terminal?
+    class Mitlauf
+    {
+        readonly string wurzel; readonly bool probe; bool app; HashSet<int> terminals = new HashSet<int>(); public bool Laeuft { get { return app || terminals.Count > 0; } }
+        public Mitlauf(string w, bool test) { wurzel = w; probe = test; }
+
+        bool App()
+        {
+            if (probe) return File.Exists(Path.Combine(wurzel, "claude-app"));
+            bool da = false; foreach (var p in System.Diagnostics.Process.GetProcessesByName("claude")) using (p) if (!da) { var d = Prozess.Pfad(p.Id) ?? ""; da = d.IndexOf("\\AnthropicClaude\\", StringComparison.OrdinalIgnoreCase) >= 0 || d.IndexOf("\\WindowsApps\\Claude", StringComparison.OrdinalIgnoreCase) >= 0; }
+            return da;
+        }
+        // Wahr, wenn seit dem letzten Blick etwas dazukam
+        public bool Schau()
+        {
+            var neu = new HashSet<int>(); string[] dateien = new string[0]; try { dateien = Directory.GetFiles(Path.Combine(wurzel, "sessions"), "*.json"); } catch { }
+            foreach (var f in dateien)
+            {
+                try
+                {
+                    string t; using (var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (var r = new StreamReader(fs)) t = r.ReadToEnd();
+                    var o = J.Parse(t); int pid; if (o == null) { if (int.TryParse(Path.GetFileNameWithoutExtension(f), out pid) && terminals.Contains(pid)) neu.Add(pid); continue; }      // wird gerade geschrieben
+                    string art = J.Str(o, "entrypoint"); pid = (int)J.Num(o, "pid"); if ((art == "cli" || art == "claude-vscode") && pid > 0 && Prozess.Pfad(pid) != null) neu.Add(pid);
+                }
+                catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+            bool a = App(), start = a && !app || neu.Any(p => !terminals.Contains(p)); app = a; terminals = neu; return start;
+        }
+
+        // ---------- Wächter: dieselbe exe, ohne Fenster. Öffnet die Island, sobald Claude startet, und geht, wenn der Schalter aus ist ----------
+        public static bool An(string config) { try { var o = J.Parse(File.ReadAllText(config)); return o == null || !o.ContainsKey("mitclaude") || J.True(o, "mitclaude"); } catch { return true; } }
+        static string Exe { get { return System.Reflection.Assembly.GetExecutingAssembly().Location; } }
+        static bool Da(string mutex) { System.Threading.Mutex m; if (!System.Threading.Mutex.TryOpenExisting(mutex, out m)) return false; m.Dispose(); return true; }
+        static void Starte(IEnumerable<string> args) { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Exe, string.Join(" ", args.Select(x => "\"" + x + "\"").ToArray())) { UseShellExecute = false }); }
+        public static void Wache(string island, string wurzel, bool test, string config, string[] args)
+        {
+            bool neu; using (var ich = new System.Threading.Mutex(true, island + "-Waechter", out neu))
+            {
+                if (!neu) return; var m = new Mitlauf(wurzel, test); var weiter = args.Where(a => a != "--waechter" && a != "--anmeldung" && a != "--still").ToList();
+                while (An(config)) { if (m.Schau() && !Da(island)) try { Starte(weiter); } catch { } System.Threading.Thread.Sleep(2000); }
+                GC.KeepAlive(ich);
+            }
+        }
+        public static void Wecke(string island) { try { if (!Da(island + "-Waechter")) { var a = Environment.GetCommandLineArgs().Skip(1).ToList(); int i = a.IndexOf("--warte"); if (i >= 0) a.RemoveRange(i, 2); a.Add("--waechter"); Starte(a); } } catch { } }
+    }
 }

@@ -118,7 +118,8 @@ function menue(m) {
     schalter(['tropfen', S('Tropfen-Sound', 'Droplet sound'), m.ton ? S('Beim Starten und Beenden der Island', 'When the Island starts and quits') : S('Gerade still, weil der Ton aus ist', 'Silent right now because sound is off'), m.tropfen]),
     m.tropfen && el('wahl', null, ...[['tief', S('Tief', 'Deep')], ['hell', S('Hell', 'Bright')], ['wasser', S('Wasser', 'Water')]].map(([k, name]) => taste(name, 'klang-' + k, m.klang === k ? 'an' : ''))),
     schalter(['hook', S('Antworten per Knopf', 'Answer by button'), S('Claudes Rückfragen direkt in der Island beantworten', 'Answer Claude\'s questions right in the Island'), m.hook]),
-    schalter(['autostart', S('Beim Anmelden starten', 'Start at login'), S('Nach jedem Neustart von selbst da', 'There after every restart'), m.autostart]),
+    schalter(['mitclaude', S('Mit Claude starten', 'Start with Claude'), S('Geht mit Claude auf und zu, App oder Terminal', 'Opens and closes with Claude, app or terminal'), m.autostart === 'claude']),
+    schalter(['autostart', S('Beim Anmelden starten', 'Start at login'), S('Nach jedem Neustart von selbst da', 'There after every restart'), m.autostart === 'anmelden']),
     m.updates !== null && schalter(['updates', S('Nach Updates sehen', 'Check for updates'), S('Einmal am Tag, du entscheidest per Klick. Jetzt: ', 'Once a day, you decide with a click. Now: ') + m.nummer, m.updates]),
     taste(S('Fertiges ausblenden', 'Clear finished tasks'), 'fertiges', 'breit'), taste(S('In die Mitte setzen', 'Move to the center'), 'mitte', 'breit'), taste(S('Claude Island beenden', 'Quit Claude Island'), 'beenden', 'breit fehler'));
   return el('menue', null,

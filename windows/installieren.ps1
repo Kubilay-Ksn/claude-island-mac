@@ -39,8 +39,8 @@ New-Item -ItemType Directory -Force $ordner | Out-Null
 # Erst bauen, dann tauschen: Schlägt etwas fehl, läuft die alte Fassung weiter
 & (Join-Path $PSScriptRoot 'bauen.ps1') -Ziel "$exe.neu" | Out-Null
 Beende; Move-Item "$exe.neu" $exe -Force
-$l = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); $l.TargetPath = $exe; $l.WorkingDirectory = $ordner; $l.Save()
+$l = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); $l.TargetPath = $exe; $l.Arguments = '--anmeldung'; $l.WorkingDirectory = $ordner; $l.Save()
 $hook = 'Antworten per Knopf: an.'
 if ($OhneAntworten) { $hook = 'Antworten per Knopf: aus.' } else { try { Setze-Hook $true } catch { $hook = "Antworten per Knopf: aus, settings.json war nicht lesbar ($($_.Exception.Message))." } }
 if (-not $NichtStarten) { Start-Process $exe }
-"OK: Claude Island läuft und startet mit Windows. $hook"
+"OK: Claude Island läuft und geht ab jetzt mit Claude auf und zu (abschaltbar im Menü unter Mehr). $hook"

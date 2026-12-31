@@ -252,7 +252,7 @@ namespace ClaudeIsland
                 meldung = m; meldungBis = jetzt.AddSeconds(m.Dauer);
             }
             Modus ziel = eingabeAuf ? Modus.Eingabe : menueAuf ? Modus.Menue : meldung != null ? Modus.Meldung : aufgaben.Count == 0 ? Modus.Weg : offen ? Modus.Liste : Vollbild() ? Modus.Weg : Modus.Kompakt;
-            string sig = ziel + "#" + string.Join(",", annahme.Alle().Select(f => f.Nr.ToString()).ToArray()) + "#" + (ziel == Modus.Eingabe ? "" : ziel == Modus.Menue ? "" + Stil + ton + pause + schnellAn + limitAn + kurzAn + tagAn + menueMehr + updatesAn + (projekt != null && projekt.An) + klangAn + Tropfenklang.Wahl + Wort.Englisch + neuheit.Neu + updateLaeuft + kuerzelBelegt + Fokusrest() : ziel == Modus.Meldung ? meldung.Kopf + meldung.Text : ziel == Modus.Weg ? "" + Leerlauf : string.Join("\n", aufgaben.Select(a => a.Signatur()).ToArray()));
+            string sig = ziel + "#" + string.Join(",", annahme.Alle().Select(f => f.Nr.ToString()).ToArray()) + "#" + (ziel == Modus.Eingabe ? "" : ziel == Modus.Menue ? "" + Stil + ton + pause + schnellAn + limitAn + kurzAn + tagAn + menueMehr + updatesAn + (projekt != null && projekt.An) + klangAn + mitClaude + Tropfenklang.Wahl + Wort.Englisch + neuheit.Neu + updateLaeuft + kuerzelBelegt + Fokusrest() : ziel == Modus.Meldung ? meldung.Kopf + meldung.Text : ziel == Modus.Weg ? "" + Leerlauf : string.Join("\n", aufgaben.Select(a => a.Signatur()).ToArray()));
             if (sig == signatur) return;
             bool wechsel = ziel != modus; signatur = sig; gezeigtSeit = jetzt; modus = ziel;
             Zeige(wechsel);
@@ -415,6 +415,22 @@ namespace ClaudeIsland
             var weg = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(35) }; weg.Tick += (s, e) => { weg.Stop(); modus = Modus.Weg; Verstecke(); }; weg.Start();
         }
         bool Tropft { get { return ton && klangAn && !Fokus; } }
+        // Mit Claude auf und zu. Öffnen macht der Wächter (Extras.cs), schließen die Island selbst, wenn Claude da war und seit 8 Sekunden ganz weg ist
+        public static string Kennung; bool mitClaude = true, claudeGesehen, schautMit; DateTime claudeWeg;
+        public void Mitlaufen(Mitlauf m)
+        {
+            if (mitClaude) Mitlauf.Wecke(Kennung);
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; t.Tick += (s, e) =>
+            {
+                if (!mitClaude || schautMit) { if (!mitClaude) claudeGesehen = false; return; } schautMit = true;
+                ThreadPool.QueueUserWorkItem(_ => { bool da = true; try { m.Schau(); da = m.Laeuft; } catch { } Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    schautMit = false; if (da) { claudeGesehen = true; claudeWeg = DateTime.MinValue; return; }
+                    if (!claudeGesehen || !mitClaude) return; if (claudeWeg == DateTime.MinValue) claudeWeg = DateTime.UtcNow;
+                    if ((DateTime.UtcNow - claudeWeg).TotalSeconds > 8 && !menueAuf && !eingabeAuf && !tropft && !updateLaeuft) { Notiz("CLAUDE ist zu"); t.Stop(); Verabschieden(); }
+                })); });
+            }; t.Start();
+        }
         static void Klangprobe() { string wahl = Tropfenklang.Wahl; ThreadPool.QueueUserWorkItem(_ => { try { using (var p = new SoundPlayer(new MemoryStream(Tropfenklang.Wav(false, wahl)))) p.PlaySync(); } catch { } }); }
         bool Tropfe() { try { if (tropfen == null) tropfen = new Tropfen(); tropft = true; return true; } catch (Exception ex) { Notiz("TROPFEN " + ex.Message); tropfen = null; return false; } }
 
@@ -828,6 +844,7 @@ namespace ClaudeIsland
             }
             s.Children.Add(sprache);
             s.Children.Add(Schalter(Wort.S("Tropfen-Sound", "Droplet sound"), ton ? Wort.S("Beim Starten und Beenden der Island", "When the Island starts and quits") : Wort.S("Gerade still, weil der Ton aus ist", "Silent right now because sound is off"), klangAn, () => { klangAn = !klangAn; if (Tropft) Klangprobe(); }));
+            if (Kennung != null) s.Children.Add(Schalter(Wort.S("Mit Claude starten", "Start with Claude"), Wort.S("Geht mit Claude auf und zu, App oder Terminal", "Opens and closes with Claude, app or terminal"), mitClaude, () => { mitClaude = !mitClaude; SpeichereConfig(); if (mitClaude) Mitlauf.Wecke(Kennung); }));
             if (klangAn)
             {
                 var klaenge = new Grid { Margin = new Thickness(0, 2, 0, 5) }; for (int i = 0; i < 5; i++) klaenge.ColumnDefinitions.Add(new ColumnDefinition { Width = i % 2 == 1 ? new GridLength(8) : new GridLength(1, GridUnitType.Star) });
@@ -1159,12 +1176,12 @@ namespace ClaudeIsland
         void LadeConfig()
         {
             try { var o = J.Parse(File.ReadAllText(configPfad)); if (o == null) return; if (o.ContainsKey("ton")) ton = J.True(o, "ton"); if (o.ContainsKey("prisma")) prismaGewaehlt = J.True(o, "prisma"); kerbeGewaehlt = J.True(o, "notch");
-                if (o.ContainsKey("schnell")) schnellAn = J.True(o, "schnell"); if (o.ContainsKey("limit")) limitAn = J.True(o, "limit"); if (o.ContainsKey("kurz")) kurzAn = J.True(o, "kurz"); if (o.ContainsKey("rueckblick")) tagAn = J.True(o, "rueckblick"); if (o.ContainsKey("updates")) updatesAn = J.True(o, "updates"); if (o.ContainsKey("tropfen")) klangAn = J.True(o, "tropfen"); string klang = J.Str(o, "klang"); if (Tropfenklang.Namen.Contains(klang)) Tropfenklang.Wahl = klang; string wahl = J.Str(o, "sprache"); if (wahl == "de" || wahl == "en") Wort.Wahl = wahl; neuheit.Gemeldet = J.Str(o, "gemeldet") ?? ""; long f = J.Num(o, "fokusBis"); if (f > 0) fokusBis = Beobachter.Epoche.AddMilliseconds(f);
+                if (o.ContainsKey("schnell")) schnellAn = J.True(o, "schnell"); if (o.ContainsKey("limit")) limitAn = J.True(o, "limit"); if (o.ContainsKey("kurz")) kurzAn = J.True(o, "kurz"); if (o.ContainsKey("rueckblick")) tagAn = J.True(o, "rueckblick"); if (o.ContainsKey("updates")) updatesAn = J.True(o, "updates"); if (o.ContainsKey("tropfen")) klangAn = J.True(o, "tropfen"); if (o.ContainsKey("mitclaude")) mitClaude = J.True(o, "mitclaude"); string klang = J.Str(o, "klang"); if (Tropfenklang.Namen.Contains(klang)) Tropfenklang.Wahl = klang; string wahl = J.Str(o, "sprache"); if (wahl == "de" || wahl == "en") Wort.Wahl = wahl; neuheit.Gemeldet = J.Str(o, "gemeldet") ?? ""; long f = J.Num(o, "fokusBis"); if (f > 0) fokusBis = Beobachter.Epoche.AddMilliseconds(f);
                  if (projekt != null && o.ContainsKey("projekte")) projekt.An = J.True(o, "projekte"); if (o.ContainsKey("lage")) lage = Math.Max(0, Math.Min(1, Convert.ToDouble(o["lage"]))); } catch { }
         }
         void SpeichereConfig()
         {
-            try { File.WriteAllText(configPfad, "{\"ton\":" + (ton ? "true" : "false") + ",\"prisma\":" + (prismaGewaehlt ? "true" : "false") + ",\"notch\":" + (kerbeGewaehlt ? "true" : "false") + string.Concat(new[] { "schnell", "limit", "kurz", "rueckblick", "updates", "tropfen" }.Zip(new[] { schnellAn, limitAn, kurzAn, tagAn, updatesAn, klangAn }, (n, an) => ",\"" + n + "\":" + (an ? "true" : "false")).ToArray()) + ",\"klang\":\"" + Tropfenklang.Wahl + "\"" + (Wort.Wahl == null ? "" : ",\"sprache\":\"" + Wort.Wahl + "\"") + (neuheit.Gemeldet == "" ? "" : ",\"gemeldet\":\"" + neuheit.Gemeldet + "\"") + (Fokus ? ",\"fokusBis\":" + (long)(fokusBis - Beobachter.Epoche).TotalMilliseconds : "") + (projekt == null ? "" : ",\"projekte\":" + (projekt.An ? "true" : "false")) + ",\"lage\":" + lage.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "}"); } catch { }
+            try { File.WriteAllText(configPfad, "{\"ton\":" + (ton ? "true" : "false") + ",\"prisma\":" + (prismaGewaehlt ? "true" : "false") + ",\"notch\":" + (kerbeGewaehlt ? "true" : "false") + string.Concat(new[] { "schnell", "limit", "kurz", "rueckblick", "updates", "tropfen", "mitclaude" }.Zip(new[] { schnellAn, limitAn, kurzAn, tagAn, updatesAn, klangAn, mitClaude }, (n, an) => ",\"" + n + "\":" + (an ? "true" : "false")).ToArray()) + ",\"klang\":\"" + Tropfenklang.Wahl + "\"" + (Wort.Wahl == null ? "" : ",\"sprache\":\"" + Wort.Wahl + "\"") + (neuheit.Gemeldet == "" ? "" : ",\"gemeldet\":\"" + neuheit.Gemeldet + "\"") + (Fokus ? ",\"fokusBis\":" + (long)(fokusBis - Beobachter.Epoche).TotalMilliseconds : "") + (projekt == null ? "" : ",\"projekte\":" + (projekt.An ? "true" : "false")) + ",\"lage\":" + lage.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "}"); } catch { }
         }
 
         // ---------- Nur für Tests ----------
@@ -1272,16 +1289,19 @@ namespace ClaudeIsland
             string test = wert("--wurzel"), debug = wert("--debug"), hermes = wert("--hermes") ?? (test != null ? null : System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "hermes"));
             string kskn = wert("--kskn") ?? System.IO.Path.Combine(System.IO.Path.GetDirectoryName(eigen) ?? eigen, "kskn-os");
             int alt; if (int.TryParse(wert("--warte"), out alt)) try { Process.GetProcessById(alt).WaitForExit(8000); } catch { }
-            bool neu; using (var mutex = new Mutex(true, "ClaudeIsland-" + (test ?? debug ?? "haupt").Replace('\\', '/'), out neu))
+            string kennung = "ClaudeIsland-" + (test ?? debug ?? "haupt").Replace('\\', '/'), einstellungen = System.IO.Path.Combine(debug ?? eigen, "einstellungen.json"), wurzel = test ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+            // Beim Anmelden wartet erst nur der Wächter auf Claude, außer der Schalter ist aus
+            if (args.Contains("--waechter") || args.Contains("--anmeldung") && Mitlauf.An(einstellungen)) { Mitlauf.Wache(kennung, wurzel, test != null, einstellungen, args); return; }
+            bool neu; using (var mutex = new Mutex(true, kennung, out neu))
             {
                 if (!neu) return;
-                string wurzel = test ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 Insel.Ruhig = args.Contains("--ruhig"); if (wert("--verzug") != null) Insel.Verzug = int.Parse(wert("--verzug"));
-                var insel = new Insel(wurzel, args.Contains("--alle"), debug, System.IO.Path.Combine(debug ?? eigen, "einstellungen.json"), hermes, kskn,
+                var insel = new Insel(wurzel, args.Contains("--alle"), debug, einstellungen, hermes, kskn,
                     wert("--app") ?? (test != null ? System.IO.Path.Combine(test, "app") : AppOrdner()), Annahme.Pipe(wert("--pipe") ?? "haupt"), wert("--absender") ?? (test != null ? null : "Claude_pzs8sxrjxfjjc!"),
                     test != null ? System.IO.Path.Combine(test, ".claude.json") : System.IO.Path.Combine(Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude.json"), wert("--zweig"));
                 insel.fragtClaude = test == null;
+                if (test == null || args.Contains("--mitclaude")) { Insel.Kennung = kennung; insel.Mitlaufen(new Mitlauf(wurzel, test != null)); }
                 if (test == null && !args.Contains("--still") || args.Contains("--tropfen")) insel.Aufgehen(Wort.S("Claude Island läuft", "Claude Island is running"), Wort.S("Ich melde mich, wenn Claude fertig ist oder dich braucht.", "I will tell you when Claude is done or needs you."));
                 string ende = wert("--ende"); if (ende != null) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(double.Parse(ende)) }; t.Tick += (s, e) => app.Shutdown(); t.Start(); }
                 app.Run(); GC.KeepAlive(mutex);

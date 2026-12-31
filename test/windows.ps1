@@ -43,6 +43,14 @@ Remove-Item "$d\hover" -ErrorAction SilentlyContinue; Start-Sleep 2; foreach ($s
 [IO.File]::WriteAllText("$d\menue", ''); Start-Sleep 3; [IO.File]::WriteAllText("$d\stil", '2 0.5'); Start-Sleep 2; $l = Get-Content "$d\log.txt" -Raw; Ok 'Notch läuft' ($l -like '*GLASWAHL Notch*' -and -not $p.HasExited)
 [IO.File]::WriteAllText("$d\beenden", ''); Start-Sleep 5; $l = Get-Content "$d\log.txt" -Raw
 Ok 'Tropfen beim Start und Platsch beim Beenden' ($l -match 'TROPFEN Start \d\d+ Bilder in [\d.,]+ s \r' -and $l -match 'TROPFEN Ende \d\d+ Bilder in [\d.,]+ s \r' -and $p.HasExited)
+# Mit Claude auf und zu: Der Wächter öffnet die Island, sie schließt sich selbst, der Wächter bleibt
+function Alle([bool]$wache) { @(Get-CimInstance Win32_Process -Filter "Name='Claude Island.exe'" | Where-Object { $_.CommandLine -like "*$w*" -and ($_.CommandLine -like '*--waechter*') -eq $wache }).Count }
+function Bis([scriptblock]$b, [int]$n) { for ($i = 0; $i -lt $n; $i++) { if (& $b) { return $true }; Start-Sleep 1 }; return $false }
+Remove-Item "$w\sessions\*", "$d\hover" -ErrorAction SilentlyContinue; Start-Process $exe "--wurzel `"$w`" --debug `"$d`" --pipe probe --mitclaude --waechter"; Start-Sleep 4
+$ruhig = (Alle $false) -eq 0; Sitz idle; $auf = Bis { (Alle $false) -eq 1 } 10; Start-Sleep 5; Remove-Item "$w\sessions\*"; $zu = Bis { (Alle $false) -eq 0 } 25; $wach = (Alle $true) -eq 1
+[IO.File]::WriteAllText("$w\claude-app", ''); $auf2 = Bis { (Alle $false) -eq 1 } 10; Start-Sleep 5; [IO.File]::WriteAllText("$d\beenden", ''); $zu2 = Bis { (Alle $false) -eq 0 } 15; Start-Sleep 6; $bleibt = (Alle $false) -eq 0
+Ok "geht mit Claude auf und zu ($ruhig $auf $zu $wach $auf2 $zu2)" ($ruhig -and $auf -and $zu -and $wach -and $auf2 -and $zu2); Ok 'von Hand beendet bleibt zu' $bleibt
+$e = Get-Content "$d\einstellungen.json" -Raw; if ($e -like '*"mitclaude"*') { $e = $e -replace '"mitclaude":true', '"mitclaude":false' } else { $e = $e.TrimEnd().TrimEnd('}') + ',"mitclaude":false}' }; [IO.File]::WriteAllText("$d\einstellungen.json", $e); Ok 'Schalter aus beendet den Wächter' (Bis { (Alle $true) -eq 0 } 8)
 Stop-Process $bunt.Id -Force -ErrorAction SilentlyContinue
 Copy-Item "$d\*" $aus -Force -ErrorAction SilentlyContinue; Stop-Process $p.Id -Force -ErrorAction SilentlyContinue
 # Update auf Klick, hier aus dem Zweig des Tests statt aus main

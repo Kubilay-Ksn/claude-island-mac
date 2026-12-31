@@ -25,7 +25,7 @@ klick() { node test/cdp.mjs eval "(()=>{const e=[...document.querySelectorAll('.
 P="$(node test/cdp.mjs eval "(()=>{const r=[...document.querySelectorAll('.klick')].filter(x=>!x.closest('.raus')).find(x=>x.textContent==='Einschalten')?.getBoundingClientRect();return r?Math.round(screenX+r.x+r.width/2)+' '+Math.round(screenY+r.y+r.height/2):''})()" | tr -d '"')"
 echo "Knopf bei $P" | tee -a "$AUS/ergebnis.txt"; /tmp/helfer klick $P; sleep 1; ok "echter Mausklick kommt an" 'grep -q antwort.sock ~/.claude/settings.json'
 klick Einschalten; sleep 1; ok "Hook eingetragen" 'grep -q antwort.sock ~/.claude/settings.json'
-for i in $(seq 30); do klick "Ja, gern" | grep -q geklickt && break; klick "Später" >/dev/null; sleep 1; done; sleep 1; ok "Autostart eingetragen" 'plutil -lint ~/Library/LaunchAgents/studio.kskn.claude-island.plist >/dev/null'
+for i in $(seq 30); do klick "Ja, gern" | grep -q geklickt && break; klick "Später" >/dev/null; sleep 1; done; sleep 1; ok "Wächter für Claude läuft" 'plutil -lint ~/Library/LaunchAgents/studio.kskn.claude-island.plist >/dev/null && pgrep -f waechter.sh >/dev/null'
 mkdir -p ~/.claude/sessions ~/.claude/projects/p; sleep 300 & SP=$!; V=~/.claude/projects/p/abc.jsonl
 sitz() { echo "{\"pid\":$SP,\"sessionId\":\"abc\",\"status\":\"$1\",\"waitingFor\":\"permission prompt\",\"statusUpdatedAt\":$(( ($(date +%s) - 2) * 1000 )),\"entrypoint\":\"cli\"}" > ~/.claude/sessions/$SP.json; }
 echo '{"type":"user","timestamp":"'$(date -u -v-3M +%FT%TZ)'","message":{"content":"Buchungsseite fürs Café bauen"}}' > $V
@@ -58,6 +58,10 @@ ok "Tropfen beim Start und Platsch beim Beenden" 'grep -Eq "TROPFEN Start [0-9]{
 # Update auf Klick, hier aus dem Zweig des Tests
 VOR="$(stat -f %i "$APP")"; open "$APP" --args --remote-debugging-port=9333 "--probe=$ZWEIG"; sleep 16; rechts; tu update
 for i in $(seq 50); do [ "$(stat -f %i "$APP" 2>/dev/null || echo "$VOR")" != "$VOR" ] && break; sleep 1; done; sleep 6; ok "Update tauscht die Island und startet sie" '[ "$(stat -f %i "$APP")" != "$VOR" ] && pgrep -f "$EXE" >/dev/null && [ "$(grep -n START ~/.claude-island/log.txt | tail -1 | cut -d: -f1)" -gt "$(grep -n "UPDATE holt" ~/.claude-island/log.txt | tail -1 | cut -d: -f1)" ]'; cat ~/.claude-island/update.txt | tee -a "$AUS/ergebnis.txt"
-kill $SP $HG; cp ~/.claude-island/log.txt "$AUS/log.txt"; ok "keine Fehler im Protokoll" '! grep -q FEHLER ~/.claude-island/log.txt'
-bash mac/entfernen.sh | tee -a "$AUS/ergebnis.txt"; ok "sauber entfernt" '[ ! -d "$APP" ] && ! grep -q antwort.sock ~/.claude/settings.json'
+# Mit Claude auf und zu: Sitzung weg, dann eine nachgemachte Claude-App
+bis() { for i in $(seq "$2"); do eval "$1" && return 0; sleep 1; done; return 1; }; da='pgrep -f "$EXE" >/dev/null'
+sleep 4; kill $SP; bis "! $da" 30; Z=$?; cp /bin/sleep /tmp/Claude; /tmp/Claude 90 & CL=$!; bis "$da" 10; A=$?; sleep 3; bild 10-mit-claude; pkill -f "$EXE"; sleep 7; pgrep -f "$EXE" >/dev/null; H=$?
+ok "geht mit Claude auf und zu ($Z $A)" '[ $Z$A = 00 ]'; ok "von Hand beendet bleibt zu" '[ $H = 1 ]'; kill $CL
+kill $HG; cp ~/.claude-island/log.txt "$AUS/log.txt"; ok "keine Fehler im Protokoll" '! grep -q FEHLER ~/.claude-island/log.txt'
+bash mac/entfernen.sh | tee -a "$AUS/ergebnis.txt"; ok "sauber entfernt" '[ ! -d "$APP" ] && ! pgrep -f waechter.sh >/dev/null && ! grep -q antwort.sock ~/.claude/settings.json'
 exit $FEHLER

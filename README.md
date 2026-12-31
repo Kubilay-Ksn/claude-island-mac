@@ -8,7 +8,7 @@ Rechtsklick auf die Island öffnet das Menü:
 - **Schnellauftrag:** Strg + Alt + I (Mac: ⌃ ⌥ I), Satz tippen, Enter. Claude öffnet sich mit dem Text, dort noch einmal Enter.
 - **Limit-Anzeige:** wie viel vom Claude-Limit weg ist, direkt von Claude Code gemeldet
 - **Kurzfassung**, **Fokus** (eine Stunde nur Rückfragen) und **Tagesrückblick** um 20 Uhr
-- **Mehr …:** Deutsch oder Englisch, Tropfen-Sound in drei Klängen, Updates, auf dem Mac auch der Start beim Anmelden
+- **Mehr …:** Deutsch oder Englisch, Tropfen-Sound in drei Klängen, Updates. **Mit Claude starten** öffnet die Island zusammen mit der Claude-App oder Claude Code im Terminal und schließt sie auch wieder. Dafür wartet ein kleiner Hintergrundprozess auf Claude.
 
 **Einrichten:** Schick Claude Code diesen Satz: „Richte Claude Island ein: https://github.com/Kubilay-Ksn/claude-island-mac“
 

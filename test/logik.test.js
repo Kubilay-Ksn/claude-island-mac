@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
-const { Annahme, Eintrag, anfrageAus, antwortText, BEFEHL } = require('../mac/app/antwort'), { Beobachter, Sprache } = require('../mac/app/daten'), { programm, ausLsappinfo, Autostart } = require('../mac/app/umgebung');
+const { Annahme, Eintrag, anfrageAus, antwortText, BEFEHL } = require('../mac/app/antwort'), { Beobachter, Sprache } = require('../mac/app/daten'), { programm, ausLsappinfo, Autostart, Mitlauf } = require('../mac/app/umgebung');
 const neu = () => fs.mkdtempSync(path.join(os.tmpdir(), 'insel-'));
 const hook = (heim, ein) => new Promise(ok => { const p = spawn('sh', ['-c', BEFEHL], { env: { ...process.env, HOME: heim } }); let aus = ''; p.stdout.on('data', d => aus += d); p.on('close', code => ok({ code, aus })); p.stdin.end(JSON.stringify(ein)); ok.p = p; hook.letzter = p; });
 const bash = { session_id: 's1', tool_name: 'Bash', tool_input: { command: 'rm -rf "größer" && echo ü' } };
@@ -58,7 +58,7 @@ test('macOS-Ausgaben lesen', () => {
   assert.equal(programm('/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper'), '/Applications/Visual Studio Code.app');
   assert.equal(programm('/bin/zsh'), null);
   assert.deepEqual(ausLsappinfo('"Finder" ASN:0x0-0x1d01d:\n    bundleID="com.apple.finder"\n    bundle path="/System/Library/CoreServices/Finder.app"\n'), { pfad: '/System/Library/CoreServices/Finder.app', id: 'com.apple.finder' });
-  assert(Autostart.text('/Applications/A & B.app').includes('A &amp; B'));
+  assert(Autostart.text('anmelden', '/Applications/A & B.app').includes('A &amp; B')); assert(Autostart.text('claude', '/Applications/A.app', '/x/.claude').includes('<string>/Applications/A.app/Contents/Resources/app/waechter.sh</string><string>/x/.claude</string>'));
 });
 
 test('Töne: gültige WAV-Datei, hörbar, ohne Übersteuern', () => {
@@ -83,4 +83,10 @@ test('Tropfen: Bewegung und Klang', () => {
   for (const lauf of [t => sammeln(t, 700, 25), t => fallen(t, 700, 25, 200, 34, 17, 900)]) { let t = 0, l; for (; (l = lauf(t)); t += .02) { assert(l.length <= 32 && t < 4); for (const b of l) for (const k in b) assert(Number.isFinite(b[k])); assert.equal(alsZahlen(l, 900).length, l.length * 40); } }
   const e = sammeln(STARTDAUER, 700, 25); assert.equal(e.length, 1); assert(Math.abs(e[0].b - 200) < 1 && Math.abs(e[0].h - 34) < 1);
   for (const klang of KLAENGE) for (const ende of [false, true]) { const b = tropfenWav(ende, klang); let max = 0; for (let i = 44; i < b.length; i += 2) max = Math.max(max, Math.abs(b.readInt16LE(i))); assert.equal(b.readUInt32LE(40), b.length - 44); assert(max > 5000 && max < 32000); }
+});
+
+test('Mitlauf: zählt Terminal-Sitzungen, sonst nichts', () => {
+  const o = neu(), d = path.join(o, 'sessions'), m = new Mitlauf(o), schreibe = (pid, art) => fs.writeFileSync(path.join(d, pid + '.json'), JSON.stringify({ pid, entrypoint: art }));
+  assert.equal(m.terminal(), false); fs.mkdirSync(d); schreibe(process.pid, 'sdk-cli'); assert.equal(m.terminal(), false);
+  schreibe(process.pid, 'cli'); assert.equal(m.terminal(), true); fs.rmSync(path.join(d, process.pid + '.json')); schreibe(4194999, 'cli'); assert.equal(m.terminal(), false);
 });

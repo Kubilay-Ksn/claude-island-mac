@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, Tray, nativeImage, screen, ipcMain, powerMonitor, globalShortcut, shell, systemPreferences } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os');
-const { Beobachter } = require('./daten'), { Annahme, Eintrag } = require('./antwort'), { Umgebung, Autostart, programm } = require('./umgebung'), { spiele, KLAENGE } = require('./ton');
+const { Beobachter } = require('./daten'), { Annahme, Eintrag } = require('./antwort'), { Umgebung, Autostart, Mitlauf, programm } = require('./umgebung'), { spiele, KLAENGE } = require('./ton');
 const Wort = require('./wort'), { S } = Wort;
 const { Tagebuch, Limit, Neuheit, auftrag, dauer, aufgaben: mitZahl } = require('./extras'), { sammeln, fallen, alsZahlen, PILLE } = require('./tropfen');
 
@@ -68,7 +68,7 @@ function kopf(a) {
 }
 
 // ---------- Ablauf ----------
-let runden = 0;
+let runden = 0, mitlauf = null;
 function takt() {
   if (runden++ % 3 === 0 && (aufgaben.length || meldung)) umgebung.schaue();
   try { neu(beobachter.runde()); } catch (e) { notiz('RUNDE ' + e.stack); }
@@ -77,6 +77,7 @@ function takt() {
     if (aufgaben.length || menue) { limitFragt = true; limit.frage().then(n => { limitFragt = false; if (n || probe) notiz('LIMIT ' + (limit.text || 'ohne Wert')); if (limit.fehler) notiz('LIMIT ' + limit.fehler); aktualisiere(); }); }
   }
   if (runden % 75 === 5 && config.rueckblick && !pause && !fokus() && tagebuch.faellig()) { tagebuch.zeige(); zeigeTag(); }
+  if (MAC && runden % 6 === 3 && !tropft && !updateLaeuft && Autostart.art() === 'claude') mitlauf.zu().then(zu => { if (zu && !menue && !eingabeAuf && !tropft) { notiz('CLAUDE ist zu'); verabschiede(); } });
   if (config.updates && runden % 25 === 10 && neuheit.faellig && eingerichtet()) neuheit.frage().then(updateMelden);
 }
 
@@ -124,7 +125,7 @@ function aktualisiereApp() {
 // Einmal beim ersten Start fragen, statt ungefragt etwas einzutragen
 function frageErstes() {
   if (config.gefragt < 1 && !Eintrag.an(einstellungen)) { schlange.push({ nr: ++meldungNr, kopf: S('Direkt hier antworten?', 'Answer right here?'), text: S('Dann kannst du Claudes Rückfragen mit einem Klick in der Island beantworten. Dafür kommt ein Eintrag (Hook) in deine Claude-Einstellungen. Abschalten geht jederzeit im Menü unter „Mehr“.', 'Then you can answer Claude\'s questions with one click in the Island. This adds an entry (hook) to your Claude settings. Turn it off any time in the menu under “More”.'), dauer: 1e6, wahl: 'hook', knoepfe: [S('Einschalten', 'Turn on'), S('Nein danke', 'No thanks')] }); return; }
-  if (config.gefragt < 2 && MAC && !Autostart.an()) { schlange.push({ nr: ++meldungNr, kopf: S('Beim Anmelden starten?', 'Start at login?'), text: S('Dann ist die Island nach jedem Neustart von selbst da.', 'Then the Island is there after every restart.'), dauer: 1e6, wahl: 'autostart', knoepfe: [S('Ja, gern', 'Yes, please'), S('Nein danke', 'No thanks')] }); return; }
+  if (config.gefragt < 2 && MAC && !Autostart.art()) { schlange.push({ nr: ++meldungNr, kopf: S('Zusammen mit Claude starten?', 'Start together with Claude?'), text: S('Dann geht die Island mit der Claude-App oder Claude Code im Terminal auf und auch wieder zu.', 'Then the Island opens with the Claude app or Claude Code in the terminal, and closes with it too.'), dauer: 1e6, wahl: 'autostart', knoepfe: [S('Ja, gern', 'Yes, please'), S('Nein danke', 'No thanks')] }); return; }
 }
 
 function aktualisiere() {
@@ -158,7 +159,7 @@ function aktualisiere() {
 // ---------- Eigenes Menü ----------
 function menueBild() {
   if (menue.mehr) return {
-    mehr: true, tropfen: config.tropfen, klang: config.klang, ton: config.ton, hook: Eintrag.an(einstellungen), autostart: Autostart.an(), updates: eingerichtet() ? config.updates : null, nummer: app.getVersion()
+    mehr: true, tropfen: config.tropfen, klang: config.klang, ton: config.ton, hook: Eintrag.an(einstellungen), autostart: Autostart.art(), updates: eingerichtet() ? config.updates : null, nummer: app.getVersion()
   };
   const n = tagebuch.anzahl, rest = Math.ceil((config.fokusBis - Date.now()) / 6e4);
   return {
@@ -179,7 +180,7 @@ const TAT = {
   tropfen: () => { config.tropfen = !config.tropfen; if (tropftLaut()) ton('start'); }, ...Object.fromEntries(KLAENGE.map(k => ['klang-' + k, () => { config.klang = k; if (tropftLaut()) ton('start'); }])),
   schnell: () => { config.schnell = !config.schnell; kuerzeln(); }, limit: () => { config.limit = !config.limit; }, kurz: () => { config.kurz = !config.kurz; }, rueckblick: () => { config.rueckblick = !config.rueckblick; }, updates: () => { config.updates = !config.updates; },
   fokus: () => { config.fokusBis = fokus() ? 0 : Date.now() + 36e5; }, ton: () => { config.ton = !config.ton; if (config.ton) ton('fertig'); }, pause: () => { pause = !pause; },
-  heute: () => { menue = null; zeigeTag(); }, update: aktualisiereApp, hook: () => schalteHook(!Eintrag.an(einstellungen)), autostart: () => schalteAutostart(!Autostart.an()),
+  heute: () => { menue = null; zeigeTag(); }, update: aktualisiereApp, hook: () => schalteHook(!Eintrag.an(einstellungen)), autostart: () => schalteAutostart('anmelden'), mitclaude: () => schalteAutostart('claude'),
   fertiges: () => { abhaken(null); menue = null; }, mitte: () => { config.lage = .5; platziere(); }, beenden: verabschiede
 };
 
@@ -256,7 +257,7 @@ ipcMain.on('tu', (e, was, d) => {
   else if (was === 'knopf' && meldung && meldung.wahl) {
     const w = meldung.wahl, ja = d === 0; meldung = null;
     if (w === 'hook') { config.gefragt = 1; if (ja) schalteHook(true); frageErstes(); }
-    else if (w === 'autostart') { config.gefragt = 2; if (ja) schalteAutostart(true); }
+    else if (w === 'autostart') { config.gefragt = 2; if (ja && Autostart.art() !== 'claude') schalteAutostart('claude'); }
     else if (ja) aktualisiereApp();
     speichere(); aktualisiere();
   }
@@ -266,9 +267,11 @@ function schalteHook(an) {
   try { Eintrag.setze(einstellungen, an); hinweis(an ? S('Antworten per Knopf ist an', 'Answering by button is on') : S('Antworten per Knopf ist aus', 'Answering by button is off'), an ? S('Gilt für neue Claude-Sitzungen, in laufenden meist sofort.', 'Applies to new Claude sessions, usually right away in running ones.') : S('Der Eintrag ist wieder entfernt.', 'The entry has been removed.')); }
   catch (e) { notiz('HOOK ' + e.message); hinweis(S('Das hat nicht geklappt', 'That did not work'), S('Deine Claude-Einstellungen (settings.json) sind nicht lesbar. Ich habe nichts verändert.', 'Your Claude settings (settings.json) cannot be read. I changed nothing.')); }
 }
-function schalteAutostart(an) {
+// Beide Arten schließen sich aus. Nochmal dieselbe schaltet ab
+function schalteAutostart(art) {
+  const an = Autostart.art() !== art;
   if (an && !eingerichtet()) { hinweis(S('Erst in „Programme“ legen', 'Move it to “Applications” first'), S('Dann klappt auch der Start beim Anmelden.', 'Then starting at login works too.')); return; }
-  try { Autostart.setze(an, eigenerPfad()); } catch (e) { notiz('AUTOSTART ' + e.message); }
+  Autostart.setze(an ? art : null, eigenerPfad(), claude).catch(e => notiz('AUTOSTART ' + e.message));
 }
 const eigenerPfad = () => programm(process.execPath) || process.execPath;
 
@@ -337,6 +340,7 @@ else app.whenReady().then(() => {
   fenster.on('blur', () => { if (eingabeAuf) eingabe(false); });      // woanders hingeklickt: zu, der Text bleibt stehen
   if (limit.lies()) signatur = ''; kuerzeln();
   fenster.loadFile(path.join(__dirname, 'fenster.html'));
+  mitlauf = new Mitlauf(claude); if (MAC && eingerichtet()) setTimeout(() => Autostart.pruefe(eigenerPfad(), claude).catch(e => notiz('AUTOSTART ' + e.message)), 3000);
   setInterval(takt, 400); setInterval(mausTakt, 40); setInterval(aktualisiere, 400);
   for (const w of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(w, platziere);
   powerMonitor.on('resume', platziere);
