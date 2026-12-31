@@ -1,31 +1,20 @@
-# Sparsam starten: Mac-Minuten zählen in privaten Repositories zehnfach.
-# Von Hand oder per Push auf einen claude/-Zweig mit [test mac] bzw. [test windows] in der Commit-Nachricht.
+# Nur von Hand starten: Mac-Minuten zählen in privaten Repositories zehnfach.
 name: Test
-on:
-  workflow_dispatch:
-  push: { branches: ['claude/**'] }
-permissions: { contents: write }
+on: workflow_dispatch
+permissions: { contents: read }
 jobs:
   mac:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test mac]')
     strategy: { fail-fast: false, matrix: { os: [macos-latest, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
       - run: node --test test/logik.test.js && bash test/mac.sh
-      - if: always() && github.event_name == 'push'
-        shell: bash
-        run: bash test/ablegen.sh ${{ matrix.os }}
+      - { if: always(), uses: actions/upload-artifact@v4, with: { name: "${{ matrix.os }}", path: ergebnis, retention-days: 5 } }
   windows:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test windows]')
     runs-on: windows-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
       - { shell: powershell, run: .\test\windows.ps1 }
-      - if: always() && github.event_name == 'push'
-        shell: bash
-        run: bash test/ablegen.sh windows
+      - { if: always(), uses: actions/upload-artifact@v4, with: { name: windows, path: ergebnis, retention-days: 5 } }
