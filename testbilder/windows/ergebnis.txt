@@ -1,5 +1,0 @@
-﻿OK    exe gebaut
-OK    läuft
-OK    Hook genau einmal, Rest erhalten
-OK    Antwort kommt bei Claude an
-OK    sauber entfernt

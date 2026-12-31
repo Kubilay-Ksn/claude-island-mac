@@ -8,7 +8,8 @@ permissions: { contents: write }
 jobs:
   mac:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test mac]')
-    runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -16,7 +17,7 @@ jobs:
       - run: node --test test/logik.test.js && bash test/mac.sh
       - if: always() && github.event_name == 'push'
         shell: bash
-        run: bash test/ablegen.sh mac
+        run: bash test/ablegen.sh ${{ matrix.os }}
   windows:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test windows]')
     runs-on: windows-latest

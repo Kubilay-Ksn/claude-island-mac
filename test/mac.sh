@@ -9,9 +9,13 @@ APP="/Applications/Claude Island.app"; [ -d "$APP" ] || APP="$HOME/Applications/
 sleep 8; ok "läuft nach dem Einrichten" 'pgrep -f "$EXE" >/dev/null'; ok "Signatur gültig" 'codesign --verify --deep "$APP"'; ok "echtes Glas aktiv" 'grep -q "GLAS true" ~/.claude-island/log.txt'
 ok "nach 6 s kein Absturzmerker" '! ls ~/.claude-island/glas-versuch-* 2>/dev/null'
 bild 1-erster-start
+swiftc -O test/helfer.swift -o /tmp/helfer && { /tmp/helfer hintergrund & HG=$!; }
 # Für den Test mit Fernsteuerung neu starten
 pkill -f "$EXE"; sleep 2; open "$APP" --args --remote-debugging-port=9333; sleep 11; bild 2-frage
 klick() { node test/cdp.mjs eval "(()=>{const e=[...document.querySelectorAll('.klick')].filter(x=>!x.closest('.raus')).find(x=>x.textContent==='$1');if(!e)return 'nicht da';e.click();return 'geklickt'})()"; }
+# Mit der echten Maus auf den Knopf: prüft, dass das durchlässige Fenster Klicks annimmt
+P="$(node test/cdp.mjs eval "(()=>{const r=[...document.querySelectorAll('.klick')].filter(x=>!x.closest('.raus')).find(x=>x.textContent==='Einschalten')?.getBoundingClientRect();return r?Math.round(screenX+r.x+r.width/2)+' '+Math.round(screenY+r.y+r.height/2):''})()" | tr -d '"')"
+echo "Knopf bei $P" | tee -a "$AUS/ergebnis.txt"; /tmp/helfer klick $P; sleep 1; ok "echter Mausklick kommt an" 'grep -q antwort.sock ~/.claude/settings.json'
 klick Einschalten; sleep 1; ok "Hook eingetragen" 'grep -q antwort.sock ~/.claude/settings.json'
 sleep 7; klick "Ja, gern"; sleep 1; ok "Autostart eingetragen" 'plutil -lint ~/Library/LaunchAgents/studio.kskn.claude-island.plist >/dev/null'
 mkdir -p ~/.claude/sessions ~/.claude/projects/p; sleep 300 & SP=$!; V=~/.claude/projects/p/abc.jsonl
@@ -27,6 +31,6 @@ echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"
 sitz busy; sleep 1; sitz idle; sleep 2; bild 5-fertig; ok "meldet fertig" 'node test/cdp.mjs eval "document.body.innerText" | grep -q "Fertig nach"'
 (/usr/bin/lsappinfo info "$(/usr/bin/lsappinfo front)" | head -8; ps -o rss=,comm= -A | grep -i 'claude island' ) >> "$AUS/ergebnis.txt"
 ok "erkennt das vordere Programm" 'node -e "const {ausLsappinfo}=require(\"./mac/app/umgebung\");process.exit(ausLsappinfo(require(\"child_process\").execSync(\"/usr/bin/lsappinfo info \\\"\$(/usr/bin/lsappinfo front)\\\"\").toString())?.pfad?0:1)"'
-kill $SP; cp ~/.claude-island/log.txt "$AUS/log.txt"; ok "keine Fehler im Protokoll" '! grep -q FEHLER ~/.claude-island/log.txt'
+kill $SP $HG; cp ~/.claude-island/log.txt "$AUS/log.txt"; ok "keine Fehler im Protokoll" '! grep -q FEHLER ~/.claude-island/log.txt'
 bash mac/entfernen.sh | tee -a "$AUS/ergebnis.txt"; ok "sauber entfernt" '[ ! -d "$APP" ] && ! grep -q antwort.sock ~/.claude/settings.json'
 exit $FEHLER
