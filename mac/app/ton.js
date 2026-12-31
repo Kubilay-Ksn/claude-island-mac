@@ -1,6 +1,6 @@
 'use strict';
-// Töne über das in macOS eingebaute afplay. Bewusst nicht über Chromium: Dessen Tonausgabe lässt macOS je nach Gerät nach dem Mikrofon fragen.
-const { execFile } = require('child_process'), fs = require('fs'), path = require('path');
+// Die beiden Töne als WAV-Datei. Abgespielt werden sie vom Tondienst von macOS (glas.c), nicht von der App selbst: Sonst fragt macOS je nach Gerät nach dem Mikrofon.
+const fs = require('fs'), path = require('path');
 const RATE = 44100;
 
 function wav(art) {
@@ -18,9 +18,9 @@ function wav(art) {
   }
   return b;
 }
-function spiele(art, ordner) {
-  if (process.platform !== 'darwin') return;
+function spiele(art, ordner, modul) {
   const d = path.join(ordner, 'ton-' + art + '.wav');
-  try { if (!fs.existsSync(d)) fs.writeFileSync(d, wav(art)); execFile('/usr/bin/afplay', [d], { timeout: 5000 }, () => { }); } catch { }
+  if (!fs.existsSync(d)) fs.writeFileSync(d, wav(art));
+  return !!modul && modul.ton(art === 'fertig' ? 0 : 1, d);
 }
 module.exports = { spiele, wav };

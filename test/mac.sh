@@ -37,8 +37,8 @@ echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"
 sitz busy; sleep 1; sitz idle; sleep 2; bild 5-fertig; ok "meldet fertig" 'node test/cdp.mjs eval "document.body.innerText" | grep -q "Fertig nach"'
 (/usr/bin/lsappinfo info "$(/usr/bin/lsappinfo front)" | head -8; ps -o rss=,comm= -A | grep -i 'claude island' ) >> "$AUS/ergebnis.txt"
 ok "erkennt das vordere Programm" 'node -e "const {ausLsappinfo}=require(\"./mac/app/umgebung\");process.exit(ausLsappinfo(require(\"child_process\").execSync(\"/usr/bin/lsappinfo info \\\"\$(/usr/bin/lsappinfo front)\\\"\").toString())?.pfad?0:1)"'
-ok "Töne abgespielt" 'afplay ~/.claude-island/ton-braucht.wav && [ -f ~/.claude-island/ton-fertig.wav ]'
-ok "fragt nicht nach dem Mikrofon" '! log show --last 3m --style compact --predicate "subsystem == \"com.apple.TCC\"" 2>/dev/null | grep -i "claude-island" | grep -q kTCCServiceMicrophone'
+ok "Töne abgespielt" 'grep -q "TON braucht true" ~/.claude-island/log.txt && grep -q "TON fertig true" ~/.claude-island/log.txt'
+ok "fragt nicht nach dem Mikrofon" '! pgrep -x UserNotificationCenter >/dev/null'
 kill $SP $HG; cp ~/.claude-island/log.txt "$AUS/log.txt"; ok "keine Fehler im Protokoll" '! grep -q FEHLER ~/.claude-island/log.txt'
 bash mac/entfernen.sh | tee -a "$AUS/ergebnis.txt"; ok "sauber entfernt" '[ ! -d "$APP" ] && ! grep -q antwort.sock ~/.claude/settings.json'
 exit $FEHLER

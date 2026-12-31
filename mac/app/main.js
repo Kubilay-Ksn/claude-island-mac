@@ -16,7 +16,7 @@ const notiz = t => { try { if (fs.existsSync(logPfad) && fs.statSync(logPfad).si
 process.on('uncaughtException', e => notiz('FEHLER ' + (e && e.stack)));
 process.on('unhandledRejection', e => notiz('FEHLER ' + (e && e.stack || e)));
 
-let fenster, tray, glas = null, beobachter, annahme, bereit = false;
+let fenster, tray, glas = null, modul = null, beobachter, annahme, bereit = false;
 const umgebung = new Umgebung();
 let aufgaben = [], vorher = new Map(), schlange = [], meldung = null, meldungBis = 0, meldungNr = 0, pause = false;
 let modus = 'weg', signatur = '', drueber = false, seitWechsel = 0, gezeigtSeit = 0, ignoriert = null, form = null, letzteMaus = '', zug = null;
@@ -30,12 +30,14 @@ function ladeGlas() {
   if (fs.existsSync(merker)) { notiz('GLAS aus, letzter Start ist dabei abgebrochen'); return; }
   try {
     fs.writeFileSync(merker, '');
-    const m = require(path.join(process.resourcesPath, 'glas.node'));
-    if (m.an(fenster.getNativeWindowHandle())) glas = m;
+    modul = require(path.join(process.resourcesPath, 'glas.node'));
+    if (modul.an(fenster.getNativeWindowHandle())) glas = modul;
     setTimeout(() => { try { fs.unlinkSync(merker); } catch { } }, 6000);
   } catch (e) { notiz('GLAS ' + e.message); try { fs.unlinkSync(merker); } catch { } }
   notiz('GLAS ' + !!glas);
 }
+
+const ton = art => { try { notiz('TON ' + art + ' ' + spiele(art, ordner, modul)); } catch (e) { notiz('TON ' + e.message); } };
 
 // ---------- Texte ----------
 function dauer(ms) {
@@ -81,7 +83,7 @@ function ueberholt(m) {
 function melde(a) {
   if (pause || umgebung.vorne(a)) return;
   schlange.push({ nr: ++meldungNr, a, kopf: kopf(a), text: a.detail, dauer: a.zustand === 'fertig' ? 7 : 10 });
-  if (config.ton) spiele(a.zustand === 'fertig' ? 'fertig' : 'braucht', ordner);
+  if (config.ton) ton(a.zustand === 'fertig' ? 'fertig' : 'braucht');
 }
 const hinweis = (k, t) => schlange.push({ nr: ++meldungNr, kopf: k, text: t, dauer: 6 });
 
@@ -184,7 +186,7 @@ function mausTakt() {
 function baueMenue() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Ton', type: 'checkbox', checked: config.ton, click: i => { config.ton = i.checked; speichere(); if (i.checked) spiele('fertig', ordner); } },
+    { label: 'Ton', type: 'checkbox', checked: config.ton, click: i => { config.ton = i.checked; speichere(); if (i.checked) ton('fertig'); } },
     { label: 'Meldungen pausieren', type: 'checkbox', checked: pause, click: i => { pause = i.checked; } },
     { label: 'Antworten per Knopf', type: 'checkbox', checked: Eintrag.an(einstellungen), click: i => schalteHook(i.checked) },
     { label: 'Beim Anmelden starten', type: 'checkbox', checked: Autostart.an(), click: i => { schalteAutostart(i.checked); baueMenue(); } },
