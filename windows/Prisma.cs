@@ -18,7 +18,7 @@ namespace ClaudeIsland
         // q: Bildschirm, dessen Ecke bei (ox, oy) der Zielfläche liegt.  z: Zielfläche, vormultipliziert.  x..r: Pille in der Zielfläche.
         public static void Zeichne(int[] q, int qb, int qh, int ox, int oy, int[] z, int zb, int zh, float x, float y, float b, float h, float r, float k, float ton, bool hell)
         {
-            float cx = x + b / 2, cy = y + h / 2, ex = b / 2 - r, ey = h / 2 - r, dick = Math.Min(13 * k, Math.Min(r * .82f, h * .27f)), weit = 25 * k, wand = 2.1f * k, luft = Luft * k;
+            float cx = x + b / 2, cy = y + h / 2, ex = b / 2 - r, ey = h / 2 - r, dick = Math.Min(13 * k, Math.Min(r * .82f, h * .27f)), weit = 25 * k;
             float tr = hell ? 255 : 12, tg = hell ? 255 : 12, tb = hell ? 255 : 16; int mitte = Punkt(ton, tr * ton, tg * ton, tb * ton);
             for (int j = 0; j < zh; j++)
             {
@@ -30,38 +30,45 @@ namespace ClaudeIsland
                     else if (qx > qy) { d = r - qx; nx = px < 0 ? -1 : 1; } else { d = r - qy; ny = py < 0 ? -1 : 1; }
                     int o = j * zb + i;
                     if (d >= dick) { z[o] = mitte; continue; }
-                    // Weicher Schatten außen, damit sich die Pille auch auf Weiß abhebt
-                    float s = d > 0 ? 0 : 1 + d / luft; s = s <= 0 ? 0 : s * s * .2f;
-                    if (d <= -.5f) { z[o] = Punkt(s, 0, 0, 0); continue; }
-
-                    float dd = Math.Max(0, d), u = dd / dick, v = 1 - u, bieg = weit * v * v * (.35f + .65f * v), R, G, B, gx = i + .5f - ox, gy = j + .5f - oy, breit = weit / dick * v * .6f;
-                    if (dd < wand)      // Glaswand: spiegelt das Innere, wie der doppelte Rand einer Blase
-                    {
-                        float w = -(wand * 2 + (wand - dd) * 5); R = Hole(q, qb, qh, gx + nx * w * .7f, gy + ny * w * .7f, 16); G = Hole(q, qb, qh, gx + nx * w, gy + ny * w, 8); B = Hole(q, qb, qh, gx + nx * w * 1.4f, gy + ny * w * 1.4f, 0);
-                        float m = dd / wand; m *= m;
-                        R += (Weich(q, qb, qh, gx, gy, nx, ny, bieg * .7f, breit, 16) - R) * m; G += (Weich(q, qb, qh, gx, gy, nx, ny, bieg, breit, 8) - G) * m; B += (Weich(q, qb, qh, gx, gy, nx, ny, bieg * 1.36f, breit, 0) - B) * m;
-                    }
-                    else { R = Weich(q, qb, qh, gx, gy, nx, ny, bieg * .7f, breit, 16); G = Weich(q, qb, qh, gx, gy, nx, ny, bieg, breit, 8); B = Weich(q, qb, qh, gx, gy, nx, ny, bieg * 1.36f, breit, 0); }
-
-                    // Die Farben des Desktops leuchten in der Kante kräftiger
-                    float grau = R * .3f + G * .59f + B * .11f, satt = 1 + .45f * v; R = grau + (R - grau) * satt; G = grau + (G - grau) * satt; B = grau + (B - grau) * satt;
-                    // Dickes Glas ist an der Flanke etwas dunkler
-                    float flanke = 1 - .22f * 4 * u * v * v; R *= flanke; G *= flanke; B *= flanke;
-
-                    // Licht: oben links und schwächer unten rechts, nach Farben aufgefächert und vom Desktop mitgefärbt
-                    float licht = -(nx * .5f + ny * .866f), a = licht > 0 ? licht : -licht * .75f; a = a * a; float kraft = a * (120 + grau * .5f), t = d / k;
-                    float quer = nx * .82f - ny * .57f, bogen = quer * quer; bogen = bogen * bogen * bogen * (150 + grau * .4f) * Math.Min(1, dick / (9 * k));
-                    R += kraft * Glocke(t - 1.0f, 1.1f) + bogen * Glocke(t - 4.4f, 1.1f); G += kraft * Glocke(t - 2.0f, 1.1f) + bogen * Glocke(t - 5.7f, 1.1f); B += kraft * Glocke(t - 3.2f, 1.3f) + bogen * Glocke(t - 7.1f, 1.3f);
-                    // feine helle Linie ganz außen
-                    float saum = Glocke(t - .5f, .55f) * (26 + 60 * a); R += saum; G += saum; B += saum;
-
-                    float f = ton * u * u * (3 - 2 * u); R += (tr - R) * f; G += (tg - G) * f; B += (tb - B) * f;
-                    float voll = d >= .5f ? 1 : d + .5f, alles = voll + (1 - voll) * s;
-                    // Zur Mitte hin geht das gebrochene Bild ohne Naht in echte Durchsicht über
-                    float weich = u > .8f ? (1 - u) * 5 : 1; if (weich < 1) { float ar = ton + (1 - ton) * weich; z[o] = Punkt(ar, R * weich + tr * ton * (1 - weich), G * weich + tg * ton * (1 - weich), B * weich + tb * ton * (1 - weich)); }
-                    else z[o] = Punkt(alles, R * voll, G * voll, B * voll);
+                    z[o] = Kante(q, qb, qh, i + .5f - ox, j + .5f - oy, d, nx, ny, dick, weit, k, ton, tr, tg, tb);
                 }
             }
+        }
+
+        // Ein Bildpunkt in Randnähe: d = Abstand nach innen, n = Richtung nach außen
+        public static int Kante(int[] q, int qb, int qh, float gx, float gy, float d, float nx, float ny, float dick, float weit, float k, float ton, float tr, float tg, float tb)
+        {
+            float wand = Math.Min(2.1f * k, dick * .25f), luft = Luft * k;
+            // Weicher Schatten außen, damit sich die Pille auch auf Weiß abhebt
+            float s = d > 0 ? 0 : 1 + d / luft; s = s <= 0 ? 0 : s * s * .2f;
+            if (d <= -.5f) return Punkt(s, 0, 0, 0);
+
+            float dd = Math.Max(0, d), u = dd / dick, v = 1 - u, bieg = weit * v * v * (.35f + .65f * v), R, G, B, breit = weit / dick * v * .6f;
+            if (dd < wand)      // Glaswand: spiegelt das Innere, wie der doppelte Rand einer Blase
+            {
+                float w = -(wand * 2 + (wand - dd) * 5); R = Hole(q, qb, qh, gx + nx * w * .7f, gy + ny * w * .7f, 16); G = Hole(q, qb, qh, gx + nx * w, gy + ny * w, 8); B = Hole(q, qb, qh, gx + nx * w * 1.4f, gy + ny * w * 1.4f, 0);
+                float m = dd / wand; m *= m;
+                R += (Weich(q, qb, qh, gx, gy, nx, ny, bieg * .7f, breit, 16) - R) * m; G += (Weich(q, qb, qh, gx, gy, nx, ny, bieg, breit, 8) - G) * m; B += (Weich(q, qb, qh, gx, gy, nx, ny, bieg * 1.36f, breit, 0) - B) * m;
+            }
+            else { R = Weich(q, qb, qh, gx, gy, nx, ny, bieg * .7f, breit, 16); G = Weich(q, qb, qh, gx, gy, nx, ny, bieg, breit, 8); B = Weich(q, qb, qh, gx, gy, nx, ny, bieg * 1.36f, breit, 0); }
+
+            // Die Farben des Desktops leuchten in der Kante kräftiger
+            float grau = R * .3f + G * .59f + B * .11f, satt = 1 + .45f * v; R = grau + (R - grau) * satt; G = grau + (G - grau) * satt; B = grau + (B - grau) * satt;
+            // Dickes Glas ist an der Flanke etwas dunkler
+            float flanke = 1 - .22f * 4 * u * v * v; R *= flanke; G *= flanke; B *= flanke;
+
+            // Licht: oben links und schwächer unten rechts, nach Farben aufgefächert und vom Desktop mitgefärbt
+            float licht = -(nx * .5f + ny * .866f), a = licht > 0 ? licht : -licht * .75f; a = a * a; float kraft = a * (120 + grau * .5f), t = d / k;
+            float quer = nx * .82f - ny * .57f, bogen = quer * quer; bogen = bogen * bogen * bogen * (150 + grau * .4f) * Math.Min(1, dick / (9 * k));
+            R += kraft * Glocke(t - 1.0f, 1.1f) + bogen * Glocke(t - 4.4f, 1.1f); G += kraft * Glocke(t - 2.0f, 1.1f) + bogen * Glocke(t - 5.7f, 1.1f); B += kraft * Glocke(t - 3.2f, 1.3f) + bogen * Glocke(t - 7.1f, 1.3f);
+            // feine helle Linie ganz außen
+            float saum = Glocke(t - .5f, .55f) * (26 + 60 * a); R += saum; G += saum; B += saum;
+
+            float f = ton * u * u * (3 - 2 * u); R += (tr - R) * f; G += (tg - G) * f; B += (tb - B) * f;
+            float voll = d >= .5f ? 1 : d + .5f, alles = voll + (1 - voll) * s;
+            // Zur Mitte hin geht das gebrochene Bild ohne Naht in echte Durchsicht über
+            float weich = u > .8f ? (1 - u) * 5 : 1; if (weich < 1) { float ar = ton + (1 - ton) * weich; return Punkt(ar, R * weich + tr * ton * (1 - weich), G * weich + tg * ton * (1 - weich), B * weich + tb * ton * (1 - weich)); }
+            return Punkt(alles, R * voll, G * voll, B * voll);
         }
 
         // Die Kante staucht das Bild: über die gestauchte Strecke mitteln, sonst grieselt feiner Text
@@ -184,7 +191,7 @@ namespace ClaudeIsland
         }
 
         // Bildspeicher, in den Windows direkt zeichnen kann
-        class Flaeche
+        internal class Flaeche
         {
             public IntPtr Dc, Bits; IntPtr bild, vorher; int b, h;
             public void Groesse(int nb, int nh)
@@ -196,16 +203,16 @@ namespace ClaudeIsland
             public void Weg() { if (Dc == IntPtr.Zero) return; if (bild != IntPtr.Zero) { SelectObject(Dc, vorher); DeleteObject(bild); } DeleteDC(Dc); Dc = bild = IntPtr.Zero; b = h = 0; }
         }
 
-        [StructLayout(LayoutKind.Sequential)] struct PUNKT { public int X, Y; }
-        [StructLayout(LayoutKind.Sequential, Pack = 1)] struct MISCH { public byte Op, Flags, Alpha, Format; }
+        [StructLayout(LayoutKind.Sequential)] internal struct PUNKT { public int X, Y; }
+        [StructLayout(LayoutKind.Sequential, Pack = 1)] internal struct MISCH { public byte Op, Flags, Alpha, Format; }
         [StructLayout(LayoutKind.Sequential)] struct KOPF { public int Groesse, B, H; public short Ebenen, Tiefe; public int Art, Laenge, Px, Py, Farben, Wichtig; }
-        [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
-        [DllImport("user32.dll", SetLastError = true)] static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dc, ref PUNKT wo, ref PUNKT gross, IntPtr q, ref PUNKT qp, int farbe, ref MISCH m, int art);
-        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
-        [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
-        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
-        [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr z, int x, int y, int b, int h, IntPtr q, int qx, int qy, uint op);
-        [DllImport("gdi32.dll")] static extern bool GdiFlush();
+        [DllImport("user32.dll", SetLastError = true)] internal static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
+        [DllImport("user32.dll", SetLastError = true)] internal static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dc, ref PUNKT wo, ref PUNKT gross, IntPtr q, ref PUNKT qp, int farbe, ref MISCH m, int art);
+        [DllImport("user32.dll")] internal static extern bool ShowWindow(IntPtr h, int c);
+        [DllImport("user32.dll")] internal static extern IntPtr GetDC(IntPtr h);
+        [DllImport("user32.dll")] internal static extern int ReleaseDC(IntPtr h, IntPtr dc);
+        [DllImport("gdi32.dll")] internal static extern bool BitBlt(IntPtr z, int x, int y, int b, int h, IntPtr q, int qx, int qy, uint op);
+        [DllImport("gdi32.dll")] internal static extern bool GdiFlush();
         [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr h);
         [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr h);
         [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);

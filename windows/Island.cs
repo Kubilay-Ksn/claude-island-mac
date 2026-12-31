@@ -57,6 +57,7 @@ namespace ClaudeIsland
         readonly Annahme annahme; readonly ProjektBeobachter projekt; readonly HashSet<string> lokaleTitel = new HashSet<string>(StringComparer.OrdinalIgnoreCase); readonly Dictionary<string, DateTime> beantwortet = new Dictionary<string, DateTime>(); DateTime gezeigtSeit;
         Meldung gezeigt; readonly DispatcherTimer mausTakt;
         readonly Prisma prisma; bool prismaGewaehlt, menueAuf; DateTime menueBis; WF.ToolStripMenuItem tonPunkt, pausePunkt;
+        Tropfen tropfen; bool tropft, nahtlos;      // Start und Beenden, siehe Tropfen.cs
         // Zusätze, siehe Extras.cs
         bool schnellAn = true, limitAn = true, kurzAn = true, tagAn = true, eingabeAuf, kuerzelBelegt; DateTime fokusBis; readonly Tagebuch tagebuch; readonly Limit limit; TextBox eingabe; IntPtr vorherVorne;
         bool Fokus { get { return DateTime.UtcNow < fokusBis; } }
@@ -141,6 +142,7 @@ namespace ClaudeIsland
                 string w = File.ReadAllText(probe).Trim(); var f = annahme.Alle().FirstOrDefault(); var an = f == null ? null : aufgaben.FirstOrDefault(x => x.Id == f.Sitzung); int nr;
                 if (an != null) { File.Delete(probe); if (int.TryParse(w, out nr)) Antworte(an, f, true, f.Optionen[nr - 1].Text); else Antworte(an, f, false, null); }
             }
+            if (debug != null && File.Exists(System.IO.Path.Combine(debug, "beenden"))) { File.Delete(System.IO.Path.Combine(debug, "beenden")); Verabschieden(); return; }
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "schnell"))) { File.Delete(System.IO.Path.Combine(debug, "schnell")); Eingabe(true); eingabe.Text = "Räum den Download-Ordner auf & sag, was weg kann"; }
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "enter"))) { File.Delete(System.IO.Path.Combine(debug, "enter")); Abschicken(); }
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "heute"))) { File.Delete(System.IO.Path.Combine(debug, "heute")); menueAuf = false; TagZeigen(); }
@@ -228,6 +230,7 @@ namespace ClaudeIsland
 
         void Aktualisiere()
         {
+            if (tropft) return;
             var jetzt = DateTime.UtcNow;
             bool offen = drueber && (jetzt - drueberSeit).TotalMilliseconds > 90 || !drueber && modus == Modus.Liste && (jetzt - wegSeit).TotalMilliseconds < 280;
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "hover"))) offen = true;
@@ -254,7 +257,7 @@ namespace ClaudeIsland
             sekunden.Clear();
             bool neu = modus == Modus.Meldung && meldung != gezeigt; gezeigt = modus == Modus.Meldung ? meldung : null; wechsel |= neu;
             if (modus == Modus.Weg) { LichtAus(); Ziel(34, 34, 17, -46, 0, .95); Bildschirmfoto(); return; }
-            if (!IsVisible) { Hell = Heller(300, 34); b.Setze(34); h.Setze(34); r.Setze(17); y.Setze(-34); deckung = 0; halter.Children.Clear(); }
+            if (!IsVisible) { Hell = Heller(300, 34); b.Setze(34); h.Setze(34); r.Setze(17); y.Setze(-34); deckung = 0; halter.Children.Clear(); if (nahtlos) { nahtlos = false; b.Setze(Tropfenlauf.PilleBreite); h.Setze(Tropfenlauf.PilleHoehe); y.Setze(0); deckung = 1; spur.Clear(); } }
             FrameworkElement inhalt = modus == Modus.Kompakt ? Kompakt() : modus == Modus.Eingabe ? EingabeBild() : modus == Modus.Menue ? MenueBild() : modus == Modus.Liste ? Liste() : MeldungsBild(meldung, neu);
             inhalt.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double w = Math.Ceiling(inhalt.DesiredSize.Width), hh = Math.Ceiling(inhalt.DesiredSize.Height);
@@ -359,6 +362,23 @@ namespace ClaudeIsland
         }
 
         void Verstecke() { halter.Children.Clear(); Hide(); glasTakt.Stop(); if (glas != null) glas.Zeige(false); if (prisma != null) prisma.Zeige(false); }
+
+        // ---------- Start und Beenden ----------
+        public void Aufgehen(string kopf, string text)
+        {
+            Action danach = () => { tropft = false; if (tropfen != null) Notiz("TROPFEN Start " + tropfen.Bilder + " Bilder in " + tropfen.Dauer.ToString("0.00") + " s " + tropfen.Fehler); Hinweis(kopf, text); Aktualisiere(); };
+            double k = Skala(), mx = (Left + Breite / 2) * k, my = (Top + Rand + Tropfenlauf.PilleHoehe / 2) * k; if (!Bewegt || !Tropfe()) { danach(); return; }
+            tropfen.Spiele(t => t > Tropfenlauf.Startdauer ? null : Tropfenlauf.Sammeln(t, mx, my, k), (float)k, () => Dispatcher.BeginInvoke(new Action(() => { nahtlos = tropfen.Fehler == null; danach(); })), 130);
+        }
+        void Verabschieden()
+        {
+            tray.Visible = false; if (tropft || !Bewegt || !Tropfe()) { Application.Current.Shutdown(); return; }
+            double k = Skala(), mx = (Left + Breite / 2) * k, w = Tropfenlauf.PilleBreite, hh = Tropfenlauf.PilleHoehe, rr = hh / 2, oben = Top + Rand; if (IsVisible) { w = b.Wert; hh = h.Wert; rr = r.Wert; oben += y.Wert; }
+            double boden = WF.Screen.PrimaryScreen.Bounds.Bottom; tropfen.Bilder = 0; signatur = "";
+            tropfen.Spiele(t => Tropfenlauf.Fallen(t, mx, (oben + hh / 2) * k, w * k, hh * k, rr * k, boden, k), (float)k, () => Dispatcher.BeginInvoke(new Action(() => { Notiz("TROPFEN Ende " + tropfen.Bilder + " Bilder in " + tropfen.Dauer.ToString("0.00") + " s " + tropfen.Fehler); Application.Current.Shutdown(); })), 0);
+            var weg = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(35) }; weg.Tick += (s, e) => { weg.Stop(); modus = Modus.Weg; Verstecke(); }; weg.Start();
+        }
+        bool Tropfe() { try { if (tropfen == null) tropfen = new Tropfen(); tropft = true; return true; } catch (Exception ex) { Notiz("TROPFEN " + ex.Message); tropfen = null; return false; } }
 
         // ---------- Effekte ----------
         // Fertig: Licht läuft einmal um den Rand, der Haken zeichnet sich.  Braucht dich: zwei Stupser, der Rand pulsiert weiter.
@@ -1015,7 +1035,7 @@ namespace ClaudeIsland
             if (projekt != null) { var c = new WF.ToolStripMenuItem("Projekt-Meldungen zeigen") { Checked = projekt.An, CheckOnClick = true }; c.CheckedChanged += (s, e) => { projekt.An = c.Checked; SpeichereConfig(); }; m.Items.Add(c); } m.Items.Add(new WF.ToolStripSeparator());
             m.Items.Add("Fertiges ausblenden", null, (s, e) => Abhaken(null));
             m.Items.Add("In die Mitte setzen", null, (s, e) => { lage = 0.5; Platziere(); SpeichereConfig(); });
-            m.Items.Add("Beenden", null, (s, e) => { tray.Visible = false; Application.Current.Shutdown(); });
+            m.Items.Add("Beenden", null, (s, e) => Verabschieden());
             SD.Icon ico; try { ico = SD.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location); } catch { ico = SD.SystemIcons.Application; }
             tray = new WF.NotifyIcon { Icon = ico, Text = "Claude Island", Visible = true, ContextMenuStrip = m };
             tray.MouseClick += (s, e) => { if (e.Button == WF.MouseButtons.Left) Menue(!menueAuf); };
@@ -1129,7 +1149,7 @@ namespace ClaudeIsland
                 var insel = new Insel(wurzel, args.Contains("--alle"), debug, System.IO.Path.Combine(debug ?? eigen, "einstellungen.json"), hermes, kskn,
                     wert("--app") ?? (test != null ? System.IO.Path.Combine(test, "app") : AppOrdner()), Annahme.Pipe(wert("--pipe") ?? "haupt"), wert("--absender") ?? (test != null ? null : "Claude_pzs8sxrjxfjjc!"),
                     test != null ? System.IO.Path.Combine(test, ".claude.json") : System.IO.Path.Combine(Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude.json"));
-                if (test == null && !args.Contains("--still")) insel.Hinweis("Claude Island läuft", "Ich melde mich, wenn Claude fertig ist oder dich braucht.");
+                if (test == null && !args.Contains("--still") || args.Contains("--tropfen")) insel.Aufgehen("Claude Island läuft", "Ich melde mich, wenn Claude fertig ist oder dich braucht.");
                 string ende = wert("--ende"); if (ende != null) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(double.Parse(ende)) }; t.Tick += (s, e) => app.Shutdown(); t.Start(); }
                 app.Run(); GC.KeepAlive(mutex);
             }

@@ -23,7 +23,7 @@ Ok 'Antwort kommt bei Claude an' ((Get-Content "$w\a.txt" -Raw) -like '*"behavio
 Stop-Process $p.Id -Force; Start-Sleep 1; [IO.File]::WriteAllText("$d\einstellungen.json", '{"ton":false,"prisma":true,"lage":0.5}')
 $neu = [DateTime]::UtcNow; [IO.File]::WriteAllText("$w\.claude.json", "{`"cachedUsageUtilization`":{`"fetchedAtMs`":$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()),`"utilization`":{`"five_hour`":{`"utilization`":42,`"resets_at`":`"$($neu.AddHours(2).ToString('o'))`"},`"seven_day`":{`"utilization`":17.5,`"resets_at`":`"$($neu.AddDays(3).ToString('o'))`"}}}}")
 $bunt = Start-Process powershell "-ExecutionPolicy Bypass -File test\bunt.ps1" -PassThru -WindowStyle Hidden; Start-Sleep 6
-Sitz busy; $p = Start-Process $exe "--wurzel `"$w`" --debug `"$d`" --pipe probe" -PassThru; Start-Sleep 8
+Sitz busy; $p = Start-Process $exe "--wurzel `"$w`" --debug `"$d`" --pipe probe --tropfen" -PassThru; Start-Sleep 12
 [IO.File]::WriteAllText("$d\menue", ''); Start-Sleep 5; [IO.File]::WriteAllText("$d\hover", ''); Start-Sleep 16; $l = Get-Content "$d\log.txt" -Raw
 Ok 'Prisma-Glas läuft' ($l -like '*PRISMA an True*' -and $l -notlike '*PRISMA aus*'); Ok 'Menü öffnet sich' ($l -like '*MODUS Menue*')
 # Zusätze: Limit, Schnellauftrag, Kurzfassung, Tagesrückblick, Fokus
@@ -33,6 +33,8 @@ Ok 'Schnellauftrag wird zum Link' ($l -like '*AUFTRAG claude://code/new?q=R%C3%A
 [IO.File]::AppendAllText("$w\projects\p\abc.jsonl", "{`"type`":`"assistant`",`"message`":{`"content`":[{`"type`":`"text`",`"text`":`"## Ergebnis`\n`\nDie Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch. Dritter Satz.`"}]}}`n")
 Sitz idle; Start-Sleep 14; $h = Get-Content "$d\ungelesen.json" -Raw -Encoding UTF8; Ok 'Kurzfassung hat zwei Sätze' ($h -like '*"kurz":"Die Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch."*')
 [IO.File]::WriteAllText("$d\heute", ''); Start-Sleep 4; Ok 'Tagesrückblick zählt' ((Get-Content "$d\heute.json" -Raw -Encoding UTF8) -like '*"titel":"Seite bauen"*')
+[IO.File]::WriteAllText("$d\beenden", ''); Start-Sleep 5; $l = Get-Content "$d\log.txt" -Raw
+Ok 'Tropfen beim Start und Platsch beim Beenden' ($l -match 'TROPFEN Start \d\d+ Bilder in [\d.,]+ s \r' -and $l -match 'TROPFEN Ende \d\d+ Bilder in [\d.,]+ s \r' -and $p.HasExited)
 Stop-Process $bunt.Id -Force -ErrorAction SilentlyContinue
 Copy-Item "$d\*" $aus -Force -ErrorAction SilentlyContinue; Stop-Process $p.Id -Force -ErrorAction SilentlyContinue
 powershell -ExecutionPolicy Bypass -File windows\installieren.ps1 -Entfernen *>&1 | Tee-Object "$aus/entfernen.txt"
