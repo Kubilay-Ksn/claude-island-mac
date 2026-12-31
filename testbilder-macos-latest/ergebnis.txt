@@ -17,18 +17,18 @@ OK    zeigt laufende Aufgabe
 Farbspanne Island 121, Apple-Vergleich 145
 OK    Ja kommt bei Claude an
 OK    meldet fertig
-"Accessibility" ASN:0x0-0x1c01c: (in front) 
-    bundleID="com.apple.AccessibilityUIServer"
-    bundle path="/System/Library/CoreServices/AccessibilityUIServer.app"
-    executable path="/System/Library/CoreServices/AccessibilityUIServer.app/Contents/MacOS/AccessibilityUIServer"
-    pid = 481 type="UIElement" flavor=3 Version="1" fileType="APPL" creator="????" Arch=ARM64 
-    coalition: 612
-    checkin time = 148 seconds ago, 2026/12/31 17:07:30 ( 2 minutes, 28.2587 seconds ago )
+"Finder" ASN:0x0-0xc00c: (in front) 
+    bundleID="com.apple.finder"
+    bundle path="/System/Library/CoreServices/Finder.app"
+    executable path="/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"
+    pid = 341 type="Foreground" flavor=3 Version="1828.6.1" fileType="FNDR" creator="MACS" Arch=ARM64 
+    coalition: 380
+    checkin time = 151 seconds ago, 2026/12/31 17:12:21 ( 2 minutes, 31.1963 seconds ago )
 
-167248 /Applications/Claude Island.app/Contents/MacOS/Claude Island
- 78752 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper.app/Contents/MacOS/Electron Helper
- 41344 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper.app/Contents/MacOS/Electron Helper
- 99120 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper (Renderer).app/Contents/MacOS/Electron Helper (Renderer)
+163120 /Applications/Claude Island.app/Contents/MacOS/Claude Island
+ 77552 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper.app/Contents/MacOS/Electron Helper
+ 39856 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper.app/Contents/MacOS/Electron Helper
+ 98608 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper (Renderer).app/Contents/MacOS/Electron Helper (Renderer)
 OK    erkennt das vordere Programm
 OK    Töne abgespielt
 OK    fragt nicht nach dem Mikrofon
