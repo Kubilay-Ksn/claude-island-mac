@@ -20,7 +20,7 @@ Sitz busy; Start-Sleep 4
 [IO.File]::WriteAllText("$w\q.json", '{"session_id":"abc","tool_name":"Bash","tool_input":{"command":"npm test"}}')
 $h = Start-Process cmd "/c type `"$w\q.json`" | `"$exe`" --hook --pipe probe > `"$w\a.txt`"" -PassThru -WindowStyle Hidden
 Start-Sleep 1; Sitz waiting; Start-Sleep 3; [IO.File]::WriteAllText("$d\antwort", 'nein'); Start-Sleep 3
-Ok 'Antwort kommt bei Claude an' ((Get-Content "$w\a.txt" -Raw) -like '*"behavior":"deny"*')
+Ok 'Prism Wrap ist Standard' ((Get-Content "$d\log.txt" -Raw) -like '*GLASWAHL Prisma*'); Ok 'Antwort kommt bei Claude an' ((Get-Content "$w\a.txt" -Raw) -like '*"behavior":"deny"*')
 # Prisma-Glas vor buntem Grund: Menü auf, Kante liest den Bildschirm ohne die Island selbst
 Stop-Process $p.Id -Force; Start-Sleep 1; [IO.File]::WriteAllText("$d\einstellungen.json", '{"ton":false,"prisma":true,"lage":0.5}')
 $neu = [DateTime]::UtcNow; [IO.File]::WriteAllText("$w\.claude.json", "{`"cachedUsageUtilization`":{`"fetchedAtMs`":$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()),`"utilization`":{`"five_hour`":{`"utilization`":42,`"resets_at`":`"$($neu.AddHours(2).ToString('o'))`"},`"seven_day`":{`"utilization`":17.5,`"resets_at`":`"$($neu.AddDays(3).ToString('o'))`"}}}}")
@@ -30,7 +30,7 @@ Sitz busy; $p = Start-Process $exe "--wurzel `"$w`" --debug `"$d`" --pipe probe 
 Ok 'Prisma-Glas läuft' ($l -like '*PRISMA an True*' -and $l -notlike '*PRISMA aus*'); Ok 'Menü öffnet sich' ($l -like '*MODUS Menue*')
 # Zusätze: Limit, Schnellauftrag, Kurzfassung, Tagesrückblick, Fokus
 Ok 'Limit gelesen' ($l -like '*LIMIT 42*')
-[IO.File]::WriteAllText("$d\schnell", ''); Start-Sleep 4; [IO.File]::WriteAllText("$d\enter", ''); Start-Sleep 2; $l = Get-Content "$d\log.txt" -Raw
+[IO.File]::WriteAllText("$d\schnell", ''); Start-Sleep 4; [IO.File]::WriteAllText("$d\enter", ''); for ($i = 0; $i -lt 10; $i++) { Start-Sleep 1; $l = Get-Content "$d\log.txt" -Raw; if ($l -like '*AUFTRAG *') { break } }; "Schnellauftrag nach $($i + 1) s"; if ($i -eq 10) { Get-ChildItem $d | ForEach-Object Name; Get-Content "$d\log.txt" -Tail 25 }
 Ok 'Schnellauftrag wird zum Link' ($l -like '*AUFTRAG claude://code/new?q=R%C3%A4um%20den%20Download-Ordner%20auf%20%26%20sag*')
 [IO.File]::AppendAllText("$w\projects\p\abc.jsonl", "{`"type`":`"assistant`",`"message`":{`"content`":[{`"type`":`"text`",`"text`":`"## Ergebnis`\n`\nDie Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch. Dritter Satz.`"}]}}`n")
 Sitz idle; Start-Sleep 14; $h = Get-Content "$d\ungelesen.json" -Raw -Encoding UTF8; Ok 'Kurzfassung hat zwei Sätze' ($h -like '*"kurz":"Die Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch."*')

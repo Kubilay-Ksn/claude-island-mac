@@ -10,6 +10,7 @@ printf '#!/bin/bash\nread -r x; echo "{\\"type\\":\\"control_response\\",\\"resp
 bash mac/installieren.sh 2>&1 | tee -a "$AUS/ergebnis.txt"
 APP="/Applications/Claude Island.app"; [ -d "$APP" ] || APP="$HOME/Applications/Claude Island.app"; EXE="$APP/Contents/MacOS/Claude Island"
 sleep 9; ok "läuft nach dem Einrichten" 'pgrep -f "$EXE" >/dev/null'; ok "Signatur gültig" 'codesign --verify --deep "$APP"'; ok "echtes Glas aktiv" 'grep -q "GLAS true" ~/.claude-island/log.txt'
+ok "Prism Wrap ist Standard" 'grep -q PRISMA ~/.claude-island/log.txt'
 ok "nach 6 s kein Absturzmerker" '! ls ~/.claude-island/glas-versuch-* 2>/dev/null'
 bild 1-erster-start
 swiftc -O test/helfer.swift -o /tmp/helfer
@@ -48,7 +49,7 @@ ok "Kurzfassung hat zwei Sätze" 'grep -q "Die Buchungsseite steht und alle Test
 ok "Limit gelesen" 'grep -q "LIMIT 5 Std: 42 %" ~/.claude-island/log.txt'
 ok "Tagesrückblick zählt" 'grep -q "Buchungsseite" ~/.claude-island/heute.json'
 tu() { node test/cdp.mjs eval "window.bruecke.tu('menue','$1')" >/dev/null; sleep 1.3; }; rechts() { node test/cdp.mjs eval "window.bruecke.tu('rechts')" >/dev/null; sleep 1.3; }
-rechts; bild 6-menue-liquid; tu prisma; bild 6-menue-prisma; tu mehr; tu english; bild 6-mehr; tu deutsch; tu zu; sleep 1; bild 6-prisma
+rechts; tu liquid; bild 6-menue-liquid; tu prisma; bild 6-menue-prisma; tu mehr; tu english; bild 6-mehr; tu deutsch; tu zu; sleep 1; bild 6-prisma
 rechts; tu notch; bild 7-menue-notch; tu zu; sleep 1; bild 7-notch
 node -e "const f=process.env.HOME+'/.claude-island/einstellungen.json';console.log(require('fs').readFileSync(f,'utf8'))" | tee -a "$AUS/ergebnis.txt"
 /tmp/helfer auftrag "Räum auf & sag Bescheid"; bild 8-eingabe; /tmp/helfer auftrag "" enter; sleep 1

@@ -56,7 +56,7 @@ namespace ClaudeIsland
         readonly Glas glas; readonly DispatcherTimer glasTakt; bool glasGeht, glasLaeuft, folgt, glasTot; readonly DispatcherTimer schnell; int schnellNoch, glasZaehler;
         readonly Annahme annahme; readonly ProjektBeobachter projekt; readonly HashSet<string> lokaleTitel = new HashSet<string>(StringComparer.OrdinalIgnoreCase); readonly Dictionary<string, DateTime> beantwortet = new Dictionary<string, DateTime>(); DateTime gezeigtSeit;
         Meldung gezeigt; readonly DispatcherTimer mausTakt;
-        readonly Prisma prisma; bool prismaGewaehlt, kerbeGewaehlt, menueAuf; DateTime menueBis; bool menueMehr;
+        readonly Prisma prisma; bool prismaGewaehlt = true, kerbeGewaehlt, menueAuf; DateTime menueBis; bool menueMehr;
         Tropfen tropfen; bool tropft, nahtlos;      // Start und Beenden, siehe Tropfen.cs
         // Zusätze, siehe Extras.cs
         bool schnellAn = true, limitAn = true, kurzAn = true, tagAn = true, klangAn = true, eingabeAuf, kuerzelBelegt; DateTime fokusBis; readonly Tagebuch tagebuch; readonly Limit limit; TextBox eingabe; IntPtr vorherVorne; volatile bool limitLiest; Neuheit neuheit; bool updatesAn = true, updateLaeuft; public bool fragtClaude;

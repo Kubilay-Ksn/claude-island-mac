@@ -4,7 +4,7 @@ Kleine Anzeige oben am Bildschirm: zeigt, woran Claude Code arbeitet, meldet sic
 
 Rechtsklick auf die Island öffnet das Menü:
 
-- **Drei Stile:** Liquid Glass (milchig), Prism Wrap (klar, bricht am Rand live die Farben dahinter), Notch (schwarz, ohne Spalt am Bildschirmrand, auch in der Ecke)
+- **Drei Stile:** Prism Wrap (Standard, klar, bricht am Rand live die Farben dahinter), Liquid Glass (milchig), Notch (schwarz, ohne Spalt am Bildschirmrand, auch in der Ecke)
 - **Schnellauftrag:** Strg + Alt + I (Mac: ⌃ ⌥ I), Satz tippen, Enter. Claude öffnet sich mit dem Text, dort noch einmal Enter.
 - **Limit-Anzeige:** wie viel vom Claude-Limit weg ist, direkt von Claude Code gemeldet
 - **Kurzfassung**, **Fokus** (eine Stunde nur Rückfragen) und **Tagesrückblick** um 20 Uhr
