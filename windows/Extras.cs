@@ -50,13 +50,41 @@ namespace ClaudeIsland
         }
     }
 
-    // Dein Claude-Limit. Die Werte kommen von Claude Code selbst (gemerkt in .claude.json), hier wird nichts geschätzt.
+    // Dein Claude-Limit. Die Werte kommen von Claude Code selbst, hier wird nichts geschätzt: Es wird alle zehn Minuten kurz gestartet und nur
+    // nach dem Stand gefragt, ohne Auftrag an ein Modell. Dazu der Wert, den es sich in .claude.json merkt, falls der neuer ist.
     class Limit
     {
         public class Fenster { public double Prozent; public DateTime Neu; }
         public Fenster Kurz, Woche; public DateTime Vom;
         readonly string datei; DateTime stand, geprueft;
         public Limit(string d) { datei = d; }
+
+        DateTime gefragt; public string Fehler;
+        static string Programm()
+        {
+            var orte = new List<string> { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local\\bin") }; orte.AddRange((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'));
+            foreach (var o in orte) try { var p = Path.Combine(o.Trim().Trim('"'), "claude.exe"); if (Path.IsPathRooted(p) && File.Exists(p)) return p; } catch { }
+            return null;
+        }
+        // Läuft im Hintergrund, dauert ein paar Sekunden.  true: es gibt neue Werte
+        public bool Frage()
+        {
+            if ((DateTime.UtcNow - gefragt).TotalMinutes < 10) return false; gefragt = DateTime.UtcNow; string exe = Programm(); if (exe == null) { Fehler = "claude.exe nicht gefunden"; return false; }
+            try
+            {
+                using (var p = new System.Diagnostics.Process())
+                {
+                    p.StartInfo = new System.Diagnostics.ProcessStartInfo(exe, "-p --input-format stream-json --output-format stream-json --verbose --setting-sources \"\" --no-session-persistence") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = Path.GetTempPath() };
+                    object antwort = null; var da = new System.Threading.ManualResetEvent(false);
+                    p.OutputDataReceived += (s, e) => { if (e.Data == null) { da.Set(); return; } if (!e.Data.Contains("\"control_response\"")) return; antwort = J.Get(J.Get(J.Parse(e.Data), "response"), "response"); da.Set(); };
+                    p.Start(); p.BeginOutputReadLine(); p.StandardInput.WriteLine("{\"type\":\"control_request\",\"request_id\":\"limit\",\"request\":{\"subtype\":\"get_usage\"}}"); p.StandardInput.Flush();
+                    da.WaitOne(25000); try { p.StandardInput.Close(); } catch { } if (!p.WaitForExit(3000)) p.Kill();
+                    var r = J.Get(antwort, "rate_limits"); if (r == null) { Fehler = antwort == null ? "keine Antwort" : "kein Limit gemeldet"; return false; }
+                    Kurz = Eins(J.Get(r, "five_hour")); Woche = Eins(J.Get(r, "seven_day")); Vom = DateTime.UtcNow; Fehler = null; return true;
+                }
+            }
+            catch (Exception ex) { Fehler = ex.Message; return false; }
+        }
 
         // true: es gibt neue Werte
         public bool Lies()
@@ -73,7 +101,8 @@ namespace ClaudeIsland
         }
         void Nimm(object c)
         {
-            var u = J.Get(c, "utilization") ?? c; Kurz = Eins(J.Get(u, "five_hour")); Woche = Eins(J.Get(u, "seven_day")); long am = J.Num(c, "fetchedAtMs"); Vom = am > 0 ? Beobachter.Epoche.AddMilliseconds(am) : stand;
+            long am = J.Num(c, "fetchedAtMs"); var vom = am > 0 ? Beobachter.Epoche.AddMilliseconds(am) : stand; if (c == null || vom <= Vom) return;
+            var u = J.Get(c, "utilization") ?? c; Kurz = Eins(J.Get(u, "five_hour")); Woche = Eins(J.Get(u, "seven_day")); Vom = vom;
         }
         static Fenster Eins(object x)
         {
@@ -105,6 +134,37 @@ namespace ClaudeIsland
             var saetze = z.SelectMany(x => Regex.Split(x, @"(?<=[^\s\d.][.!?])\s+(?=[\p{Lu}\d„""])")).Where(x => x.Length > 1).ToList(); if (saetze.Count == 0) return "";
             var wahl = saetze.Take(2).ToList(); var letzter = saetze[saetze.Count - 1]; if (letzter.EndsWith("?") && !wahl.Contains(letzter)) wahl[wahl.Count - 1] = letzter;
             return Sprache.Kurz(string.Join(" ", wahl.ToArray()), 300);
+        }
+    }
+
+    // Meldet neue Fassungen aus dem öffentlichen Repository und richtet sie auf Klick ein. Fragt einmal am Tag eine kleine Textdatei ab.
+    // Nur für die mit installieren.ps1 eingerichtete Island, eine selbst gebaute bleibt unberührt.
+    class Neuheit
+    {
+        public const string Nummer = "1.1.0";      // muss zu version.txt passen, der Test prüft das
+        const string Ort = "Kubilay-Ksn/claude-island-mac";
+        readonly string zweig; readonly bool probe; DateTime gefragt = DateTime.UtcNow.AddDays(-1).AddSeconds(40); public string Neu, Gemeldet = "", Fehler;
+        public Neuheit(string testZweig) { probe = testZweig != null; zweig = testZweig ?? "heads/main"; }
+        public static bool Eingerichtet { get { return string.Equals(Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Claude Island"), StringComparison.OrdinalIgnoreCase); } }
+        public bool Faellig { get { return Eingerichtet && (DateTime.UtcNow - gefragt).TotalHours >= 24; } }
+
+        public void Frage()
+        {
+            gefragt = DateTime.UtcNow;
+            try
+            {
+                System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+                using (var w = new System.Net.WebClient()) { var t = w.DownloadString("https://raw.githubusercontent.com/" + Ort + "/" + zweig.Substring(6) + "/version.txt").Trim(); if (!Regex.IsMatch(t, @"^\d{1,4}\.\d{1,4}\.\d{1,4}$")) return; Neu = probe || new Version(t) > new Version(Nummer) ? t : null; Fehler = null; }
+            }
+            catch (Exception ex) { Fehler = ex.Message; gefragt = DateTime.UtcNow.AddHours(-22); }      // offline: in zwei Stunden nochmal
+        }
+
+        // Lädt die neue Fassung, baut sie und startet die Island damit neu. Klappt etwas nicht, läuft die alte einfach weiter.
+        public void Hole()
+        {
+            string t = "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12'; $o=Join-Path ([IO.Path]::GetTempPath()) ('claude-island-'+[guid]::NewGuid()); New-Item -ItemType Directory $o | Out-Null; try { "
+                + "Invoke-WebRequest -UseBasicParsing 'https://github.com/" + Ort + "/archive/refs/" + zweig + ".zip' -OutFile \"$o\\i.zip\"; Expand-Archive \"$o\\i.zip\" $o; & (Join-Path (Get-ChildItem $o -Directory)[0].FullName 'windows\\installieren.ps1') -OhneAntworten } finally { Remove-Item $o -Recurse -Force }";
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(t))) { UseShellExecute = false, CreateNoWindow = true });
         }
     }
 

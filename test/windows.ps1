@@ -5,7 +5,7 @@ $c = Join-Path $env:USERPROFILE '.claude'; $s = "$c\settings.json"; New-Item -It
 [IO.File]::WriteAllText($s, '{"model":"opus","permissions":{"allow":["Bash(ls:*)"]},"hooks":{"Stop":[{"hooks":[{"type":"command","command":"größe"}]}]}}')
 powershell -ExecutionPolicy Bypass -File windows\installieren.ps1 *>&1 | Tee-Object "$aus/einrichten.txt"
 $exe = "$env:LOCALAPPDATA\Claude Island\Claude Island.exe"; Start-Sleep 4
-Ok 'exe gebaut' (Test-Path $exe); Ok 'läuft' ([bool](Get-Process 'Claude Island' -ErrorAction SilentlyContinue))
+Ok 'exe gebaut' (Test-Path $exe); Ok 'Version überall gleich' ((Get-Content windows\Extras.cs -Raw) -like "*Nummer = `"$((Get-Content version.txt -Raw).Trim())`"*"); Ok 'läuft' ([bool](Get-Process 'Claude Island' -ErrorAction SilentlyContinue))
 powershell -ExecutionPolicy Bypass -File windows\installieren.ps1 *>&1 | Out-Null      # zweites Mal darf nichts verdoppeln
 $o = [IO.File]::ReadAllText($s) | ConvertFrom-Json; Copy-Item $s "$aus/settings.json"
 Ok 'Hook genau einmal, Rest erhalten' ($o.hooks.PermissionRequest.Count -eq 1 -and $o.hooks.PermissionRequest[0].hooks[0].command -eq $exe -and $o.hooks.PermissionRequest[0].hooks[0].args[0] -eq '--hook' -and $o.model -eq 'opus' -and $o.permissions.allow[0] -eq 'Bash(ls:*)' -and $o.hooks.Stop[0].hooks[0].command -eq 'größe')
@@ -35,10 +35,19 @@ Ok 'Schnellauftrag wird zum Link' ($l -like '*AUFTRAG claude://code/new?q=R%C3%A
 [IO.File]::AppendAllText("$w\projects\p\abc.jsonl", "{`"type`":`"assistant`",`"message`":{`"content`":[{`"type`":`"text`",`"text`":`"## Ergebnis`\n`\nDie Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch. Dritter Satz.`"}]}}`n")
 Sitz idle; Start-Sleep 14; $h = Get-Content "$d\ungelesen.json" -Raw -Encoding UTF8; Ok 'Kurzfassung hat zwei Sätze' ($h -like '*"kurz":"Die Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch."*')
 [IO.File]::WriteAllText("$d\heute", ''); Start-Sleep 4; Ok 'Tagesrückblick zählt' ((Get-Content "$d\heute.json" -Raw -Encoding UTF8) -like '*"titel":"Seite bauen"*')
+# Ziehen: Island und Glas müssen in jedem Moment gleich weit gerückt sein
+[IO.File]::WriteAllText("$d\ziehen", ''); Start-Sleep 4; $l = Get-Content "$d\log.txt" -Raw; Ok 'Glas und Schrift bleiben beim Ziehen zusammen' ($l -like '*ZIEHEN größter Abstand 0 *')
 [IO.File]::WriteAllText("$d\beenden", ''); Start-Sleep 5; $l = Get-Content "$d\log.txt" -Raw
 Ok 'Tropfen beim Start und Platsch beim Beenden' ($l -match 'TROPFEN Start \d\d+ Bilder in [\d.,]+ s \r' -and $l -match 'TROPFEN Ende \d\d+ Bilder in [\d.,]+ s \r' -and $p.HasExited)
 Stop-Process $bunt.Id -Force -ErrorAction SilentlyContinue
 Copy-Item "$d\*" $aus -Force -ErrorAction SilentlyContinue; Stop-Process $p.Id -Force -ErrorAction SilentlyContinue
+# Update auf Klick, hier aus dem Zweig des Tests statt aus main
+if ($env:GITHUB_REF -like 'refs/heads/*') {
+  $vor = (Get-Item $exe).LastWriteTimeUtc; Remove-Item "$d\hover", "$d\log.txt" -ErrorAction SilentlyContinue
+  $p = Start-Process $exe "--wurzel `"$w`" --debug `"$d`" --pipe probe --zweig $($env:GITHUB_REF.Substring(5))" -PassThru; Start-Sleep 3; [IO.File]::WriteAllText("$d\update", '')
+  for ($i = 0; $i -lt 40 -and (Get-Item $exe -ErrorAction SilentlyContinue).LastWriteTimeUtc -eq $vor; $i++) { Start-Sleep 1 }; Start-Sleep 3
+  Ok 'Update tauscht die Island und startet sie' ((Get-Item $exe).LastWriteTimeUtc -gt $vor -and [bool](Get-Process 'Claude Island' -ErrorAction SilentlyContinue)); Copy-Item "$d\log.txt" "$aus/log-update.txt"
+}
 powershell -ExecutionPolicy Bypass -File windows\installieren.ps1 -Entfernen *>&1 | Tee-Object "$aus/entfernen.txt"
 $o = [IO.File]::ReadAllText($s) | ConvertFrom-Json; Ok 'sauber entfernt' (-not (Test-Path $exe) -and -not $o.hooks.PSObject.Properties['PermissionRequest'] -and $o.hooks.Stop.Count -eq 1)
 exit $script:fehler

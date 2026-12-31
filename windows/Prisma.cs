@@ -18,7 +18,7 @@ namespace ClaudeIsland
         // q: Bildschirm, dessen Ecke bei (ox, oy) der Zielfläche liegt.  z: Zielfläche, vormultipliziert.  x..r: Pille in der Zielfläche.
         public static void Zeichne(int[] q, int qb, int qh, int ox, int oy, int[] z, int zb, int zh, float x, float y, float b, float h, float r, float k, float ton, bool hell)
         {
-            float cx = x + b / 2, cy = y + h / 2, ex = b / 2 - r, ey = h / 2 - r, dick = Math.Min(13 * k, Math.Min(r * .82f, h * .27f)), weit = 25 * k;
+            float cx = x + b / 2, cy = y + h / 2, ex = b / 2 - r, ey = h / 2 - r, dick = Math.Min(13 * k, Math.Min(r * .82f, h * .27f)), weit = 25 * k, luft = Luft * k;
             float tr = hell ? 255 : 12, tg = hell ? 255 : 12, tb = hell ? 255 : 16; int mitte = Punkt(ton, tr * ton, tg * ton, tb * ton);
             for (int j = 0; j < zh; j++)
             {
@@ -29,7 +29,7 @@ namespace ClaudeIsland
                     if (qx > 0 && qy > 0) { float l = (float)Math.Sqrt(qx * qx + qy * qy); d = r - l; if (l > .001f) { nx = (px < 0 ? -qx : qx) / l; ny = (py < 0 ? -qy : qy) / l; } }
                     else if (qx > qy) { d = r - qx; nx = px < 0 ? -1 : 1; } else { d = r - qy; ny = py < 0 ? -1 : 1; }
                     int o = j * zb + i;
-                    if (d >= dick) { z[o] = mitte; continue; }
+                    if (d >= dick) { z[o] = mitte; continue; } if (d <= -luft) { z[o] = 0; continue; }
                     z[o] = Kante(q, qb, qh, i + .5f - ox, j + .5f - oy, d, nx, ny, dick, weit, k, ton, tr, tg, tb);
                 }
             }
@@ -98,7 +98,7 @@ namespace ClaudeIsland
             for (int j = Math.Max(0, y); j < Math.Min(qh, y + h); j += sy) for (int i = Math.Max(0, x); i < Math.Min(qb, x + b); i += sx) { int p = q[j * qb + i]; zahl[((p >> 16 & 255) * 77 + (p >> 8 & 255) * 150 + (p & 255) * 29) >> 8]++; n++; }
             if (n == 0) return .3f;
             int summe = 0, unten = -1, oben = 255; for (int i = 0; i < 256; i++) { summe += zahl[i]; if (unten < 0 && summe > n * .08) unten = i; if (summe >= n * .92) { oben = i; break; } }
-            const float dunkelZiel = .47f, hellZiel = .60f; float o = oben / 255f, u = unten / 255f;
+            const float dunkelZiel = .43f, hellZiel = .63f; float o = oben / 255f, u = unten / 255f;
             float dunkel = o <= dunkelZiel ? 0 : 1 - (dunkelZiel - .05f) / (o - .05f), licht = u >= hellZiel ? 0 : (hellZiel - u) / (1 - u);
             if (hell ? dunkel + .12f < licht : licht + .12f < dunkel) hell = !hell;      // nicht hin und her springen
             return Math.Max(.05f, Math.Min(.62f, hell ? licht : dunkel));
@@ -108,7 +108,7 @@ namespace ClaudeIsland
     class Prisma : WF.NativeWindow
     {
         readonly object schloss = new object(); readonly AutoResetEvent wecker = new AutoResetEvent(false);
-        float[] form; bool sichtbar, neu; volatile bool ende; bool ausgenommen; IntPtr island;
+        float[] form; int ortX = int.MinValue, ortY; bool sichtbar, neu; volatile bool ende; bool ausgenommen; IntPtr island;
         int[] letztes; int lx, ly, lb, lh;      // zuletzt gezeichnetes Bild, für die Testbilder
         public volatile bool Hell; public volatile bool Kaputt; public string Fehler; public Action Gewechselt;
         public int Bilder, Runden; public double Rechenzeit;
@@ -132,10 +132,16 @@ namespace ClaudeIsland
             lock (schloss) { if (an == sichtbar) return; sichtbar = an; neu = true; }
             ShowWindow(Handle, an ? 4 : 0); wecker.Set();
         }
-        // Pille in Bildschirmpunkten
-        public void Form(float x, float y, float b, float h, float r, float deckkraft, float k)
+        // Das Fenster sitzt fest an der Island und wird nur von hier bewegt, nie vom Zeichenfaden. So bleiben Glas und Schrift beim Ziehen zusammen.
+        public void Ort(int x, int y, bool schonBewegt)
         {
-            lock (schloss) { form = new[] { x, y, Math.Max(2, b), Math.Max(2, h), Math.Max(1, Math.Min(r, Math.Min(b, h) / 2)), deckkraft, k }; neu = true; }
+            lock (schloss) { if (x == ortX && y == ortY) return; ortX = x; ortY = y; neu = true; }
+            if (!schonBewegt) SetWindowPos(Handle, IntPtr.Zero, x, y, 0, 0, 0x0015); wecker.Set();
+        }
+        // Pille innerhalb des Fensters, breite = feste Fensterbreite
+        public void Form(float x, float y, float b, float h, float r, float deckkraft, float k, int breite)
+        {
+            lock (schloss) { form = new[] { x, y, Math.Max(2, b), Math.Max(2, h), Math.Max(1, Math.Min(r, Math.Min(b, h) / 2)), deckkraft, k, breite }; neu = true; }
             wecker.Set();
         }
         public int[] Letztes(out int x, out int y, out int b, out int h) { lock (schloss) { x = lx; y = ly; b = lb; h = lh; return letztes == null ? null : (int[])letztes.Clone(); } }
@@ -144,20 +150,21 @@ namespace ClaudeIsland
 
         void Lauf()
         {
-            var quelle = new Flaeche(); var ziel = new Flaeche(); int[] q = null, alt = null, z = null; int ruhe = 0; float ton = -1; bool hell = false, erst = true; int pech = 0;
+            var quelle = new Flaeche(); var ziel = new Flaeche(); int[] q = null, alt = null, z = null; int ruhe = 0, ox = 0, oy = 0; float ton = -1; bool hell = false, erst = true; int pech = 0;
             while (!ende)
             {
                 bool an; lock (schloss) an = sichtbar && form != null && !Kaputt;
                 if (!an) { ton = -1; erst = true; wecker.WaitOne(); continue; }
                 // Bewegt sich dahinter nichts, reicht seltener nachsehen
                 wecker.WaitOne(ruhe < 30 ? 33 : ruhe < 90 ? 66 : 125);
-                float[] f; bool bewegt; lock (schloss) { if (!sichtbar || form == null) continue; f = form; bewegt = neu; neu = false; }
+                float[] f; bool bewegt; lock (schloss) { if (!sichtbar || form == null || ortX == int.MinValue) continue; f = (float[])form.Clone(); f[0] += ortX; f[1] += ortY; ox = ortX; oy = ortY; bewegt = neu; neu = false; }
                 try
                 {
                     float k = f[6], luft = Brechung.Luft * k; int weit = (int)Math.Ceiling(Brechung.Reichweite(k)); Runden++;
-                    int zx = (int)Math.Floor(f[0] - luft), zy = (int)Math.Floor(f[1] - luft), zb = (int)Math.Ceiling(f[0] + f[2] + luft) - zx, zh = (int)Math.Ceiling(f[1] + f[3] + luft) - zy;
+                    int zx = ox, zy = oy, zb = (int)f[7], zh = (int)Math.Ceiling(f[1] + f[3] + luft) - zy; if (zh < 2) continue;
+                    int px = (int)Math.Floor(f[0] - luft), pb = (int)Math.Ceiling(f[0] + f[2] + luft) - px;
                     var schirm = WF.Screen.PrimaryScreen.Bounds;
-                    int qx = Math.Max(schirm.Left, zx - weit), qy = Math.Max(schirm.Top, zy - weit), qb = Math.Min(schirm.Right, zx + zb + weit) - qx, qh = Math.Min(schirm.Bottom, zy + zh + weit) - qy;
+                    int qx = Math.Max(schirm.Left, px - weit), qy = Math.Max(schirm.Top, (int)f[1] - weit), qb = Math.Min(schirm.Right, px + pb + weit) - qx, qh = Math.Min(schirm.Bottom, zy + zh + weit) - qy;
                     if (qb < 4 || qh < 4) continue;      // noch über dem Bildschirmrand
                     quelle.Groesse(qb, qh); IntPtr dc = GetDC(IntPtr.Zero); bool ok = BitBlt(quelle.Dc, 0, 0, qb, qh, dc, qx, qy, 0x00CC0020); ReleaseDC(IntPtr.Zero, dc);
                     if (!ok) { ruhe = 90; if (++pech > 40) throw new Exception("Bildschirm nicht lesbar"); continue; }      // etwa bei gesperrtem Bildschirm
@@ -175,8 +182,8 @@ namespace ClaudeIsland
                     if (z == null || z.Length != zb * zh) z = new int[zb * zh];
                     Brechung.Zeichne(q, qb, qh, qx - zx, qy - zy, z, zb, zh, f[0] - zx, f[1] - zy, f[2], f[3], f[4], k, ton, hell);
                     ziel.Groesse(zb, zh); Marshal.Copy(z, 0, ziel.Bits, z.Length);
-                    var wo = new PUNKT { X = zx, Y = zy }; var gross = new PUNKT { X = zb, Y = zh }; var null_ = new PUNKT(); var misch = new MISCH { Alpha = (byte)(Math.Max(0, Math.Min(1, f[5])) * 255), Format = 1 };
-                    if (!UpdateLayeredWindow(Handle, IntPtr.Zero, ref wo, ref gross, ziel.Dc, ref null_, 0, ref misch, 2) && !ende) throw new Exception("Zeichnen: " + Marshal.GetLastWin32Error());
+                    var gross = new PUNKT { X = zb, Y = zh }; var null_ = new PUNKT(); var misch = new MISCH { Alpha = (byte)(Math.Max(0, Math.Min(1, f[5])) * 255), Format = 1 };
+                    if (!UpdateLayeredWindowOhneOrt(Handle, IntPtr.Zero, IntPtr.Zero, ref gross, ziel.Dc, ref null_, 0, ref misch, 2) && !ende) throw new Exception("Zeichnen: " + Marshal.GetLastWin32Error());
                     Bilder++; Rechenzeit += uhr.Elapsed.TotalMilliseconds;
                     lock (schloss) { if (letztes == null || letztes.Length != z.Length) letztes = new int[z.Length]; Buffer.BlockCopy(z, 0, letztes, 0, z.Length * 4); lx = zx; ly = zy; lb = zb; lh = zh; }
                 }
@@ -208,6 +215,8 @@ namespace ClaudeIsland
         [StructLayout(LayoutKind.Sequential)] struct KOPF { public int Groesse, B, H; public short Ebenen, Tiefe; public int Art, Laenge, Px, Py, Farben, Wichtig; }
         [DllImport("user32.dll", SetLastError = true)] internal static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
         [DllImport("user32.dll", SetLastError = true)] internal static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dc, ref PUNKT wo, ref PUNKT gross, IntPtr q, ref PUNKT qp, int farbe, ref MISCH m, int art);
+        [DllImport("user32.dll", SetLastError = true, EntryPoint = "UpdateLayeredWindow")] static extern bool UpdateLayeredWindowOhneOrt(IntPtr h, IntPtr dc, IntPtr wo, ref PUNKT gross, IntPtr q, ref PUNKT qp, int farbe, ref MISCH m, int art);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr n, int x, int y, int b, int hh, uint f);
         [DllImport("user32.dll")] internal static extern bool ShowWindow(IntPtr h, int c);
         [DllImport("user32.dll")] internal static extern IntPtr GetDC(IntPtr h);
         [DllImport("user32.dll")] internal static extern int ReleaseDC(IntPtr h, IntPtr dc);
