@@ -3,6 +3,7 @@
 // Anfrage mit dem in macOS eingebauten curl über einen lokalen Socket (nur für diesen Benutzer) an die Island und gibt deren Antwort
 // an Claude zurück. Ohne Island oder ohne Antwort: keine Ausgabe, dann gilt wie immer nur der Dialog in Claude.
 const fs = require('fs'), http = require('http'), path = require('path');
+const { S } = require('./wort');
 
 const KENNUNG = '.claude-island/antwort.sock';
 const BEFEHL = `/usr/bin/curl -q -s --noproxy island --connect-timeout 1 --max-time 590 --unix-socket "$HOME/${KENNUNG}" -H 'Content-Type: application/json' -H 'Expect:' --data-binary @- http://island/frage 2>/dev/null || true`;
@@ -22,8 +23,8 @@ function anfrageAus(o) {
   }
   // Bei Freigaben immer zeigen, was wirklich passiert, nicht nur Claudes eigene Beschreibung
   if (w === 'Bash') a.text = ein.command;
-  else if (w === 'Edit' || w === 'Write') a.text = (w === 'Edit' ? 'Datei ändern: ' : 'Datei schreiben: ') + ein.file_path;
-  else if (w === 'WebFetch') a.text = 'Webseite lesen: ' + ein.url;
+  else if (w === 'Edit' || w === 'Write') a.text = (w === 'Edit' ? S('Datei ändern: ', 'Edit file: ') : S('Datei schreiben: ', 'Write file: ')) + ein.file_path;
+  else if (w === 'WebFetch') a.text = S('Webseite lesen: ', 'Read web page: ') + ein.url;
   if (typeof a.text !== 'string' || !a.text) a.text = w + ' ' + JSON.stringify(ein);
   a.text = a.text.trim();
   a.ja = a.text.length <= 260 && a.text.split('\n').length <= 5;

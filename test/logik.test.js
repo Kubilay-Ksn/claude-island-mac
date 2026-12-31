@@ -65,3 +65,22 @@ test('Töne: gültige WAV-Datei, hörbar, ohne Übersteuern', () => {
   const { wav } = require('../mac/app/ton');
   for (const art of ['fertig', 'braucht']) { const b = wav(art); let max = 0; for (let i = 44; i < b.length; i += 2) max = Math.max(max, Math.abs(b.readInt16LE(i))); assert.equal(b.readUInt32LE(40), b.length - 44); assert.ok(max > 5000 && max < 32000); }
 });
+
+test('Zusätze: Limit, Tagesrückblick, Kurzfassung, Link, Version', () => {
+  const { Limit, Tagebuch, neuer, auftrag } = require('../mac/app/extras'), o = fs.mkdtempSync(path.join(os.tmpdir(), 'island-')), d = path.join(o, 'c.json'), in2h = new Date(Date.now() + 72e5).toISOString();
+  const schreibe = prozent => fs.writeFileSync(d, JSON.stringify({ cachedUsageUtilization: { fetchedAtMs: Date.now(), utilization: { five_hour: { utilization: prozent, resets_at: in2h }, seven_day: { utilization: 99, resets_at: '2020-01-01T00:00:00Z' } } } }));
+  schreibe(42); const l = new Limit(d); assert.equal(l.lies(), true); assert.equal(l.knapp.prozent, 42);      // abgelaufene Woche zählt nicht
+  assert.equal(new Limit(path.join(o, 'fehlt')).text, null);
+  const t = new Tagebuch(path.join(o, 'h.json')), jetzt = Date.now(); t.merke({ titel: 'A', beginn: jetzt - 60000, ende: jetzt }); t.merke({ titel: 'A', beginn: jetzt - 60000, ende: jetzt }); t.merke({ titel: 'alt', beginn: 1, ende: jetzt - 3 * 864e5 });
+  assert.equal(new Tagebuch(path.join(o, 'h.json')).anzahl, 2); assert.equal(t.zeilen(5).split('\n').length, 1);
+  assert.equal(Sprache.zwei('## Ergebnis\n\nDie Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen. Dritter Satz.'), 'Die Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen.');
+  assert(neuer('1.10.0', '1.9.9')); assert(!neuer('1.1.0', '1.1.0')); assert.equal(auftrag(' a & b '), 'claude://code/new?q=a%20%26%20b');
+  assert.equal(require('../mac/app/package.json').version, fs.readFileSync(path.join(__dirname, '../version.txt'), 'utf8').trim());
+});
+
+test('Tropfen: Bewegung und Klang', () => {
+  const { sammeln, fallen, alsZahlen, STARTDAUER } = require('../mac/app/tropfen'), { tropfenWav } = require('../mac/app/ton');
+  for (const lauf of [t => sammeln(t, 700, 25), t => fallen(t, 700, 25, 200, 34, 17, 900)]) { let t = 0, l; for (; (l = lauf(t)); t += .02) { assert(l.length <= 32 && t < 4); for (const b of l) for (const k in b) assert(Number.isFinite(b[k])); assert.equal(alsZahlen(l, 900).length, l.length * 40); } }
+  const e = sammeln(STARTDAUER, 700, 25); assert.equal(e.length, 1); assert(Math.abs(e[0].b - 200) < 1 && Math.abs(e[0].h - 34) < 1);
+  for (const ende of [false, true]) { const b = tropfenWav(ende); let max = 0; for (let i = 44; i < b.length; i += 2) max = Math.max(max, Math.abs(b.readInt16LE(i))); assert.equal(b.readUInt32LE(40), b.length - 44); assert(max > 5000 && max < 32000); }
+});

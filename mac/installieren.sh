@@ -10,7 +10,7 @@ esac
 sag() { echo "$1" >&2; exit 1; }
 [ "$(uname -s)" = Darwin ] || sag "FEHLER: Das ist kein Mac. Unter Windows: windows/installieren.ps1"
 [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ] || sag "FEHLER: Claude Island braucht macOS 13 oder neuer."
-HIER="$(cd "$(dirname "$0")" && pwd)"
+HIER="$(cd "$(dirname "$0")" && pwd)"; NR="$(tr -d "[:space:]" < "$HIER/../version.txt")"
 ZIEL=/Applications; [ -w "$ZIEL" ] || { ZIEL="$HOME/Applications"; mkdir -p "$ZIEL"; }
 APP="$ZIEL/Claude Island.app"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -25,7 +25,7 @@ mv "$B/Contents/MacOS/Electron" "$B/Contents/MacOS/Claude Island"
 setze() { /usr/libexec/PlistBuddy -c "Set :$1 $2" "$P" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :$1 $3 $2" "$P"; }
 setze CFBundleExecutable "Claude Island" string; setze CFBundleName "Claude Island" string; setze CFBundleDisplayName "Claude Island" string
 setze CFBundleIdentifier studio.kskn.claude-island string; setze CFBundleIconFile icon.icns string
-setze CFBundleShortVersionString 1.0.0 string; setze CFBundleVersion 1.0.0 string; setze LSUIElement true bool
+setze CFBundleShortVersionString "$NR" string; setze CFBundleVersion "$NR" string; setze LSUIElement true bool
 /usr/libexec/PlistBuddy -c "Delete :ElectronAsarIntegrity" "$P" 2>/dev/null || true
 codesign --force --sign - "$R/glas.node" 2>/dev/null
 codesign --force --deep --sign - "$B" 2>/dev/null && codesign --verify --deep "$B" || sag "FEHLER: Signieren hat nicht geklappt, nichts installiert."

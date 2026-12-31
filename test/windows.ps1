@@ -38,8 +38,8 @@ Sitz idle; Start-Sleep 14; $h = Get-Content "$d\ungelesen.json" -Raw -Encoding U
 # Ziehen: Island und Glas müssen in jedem Moment gleich weit gerückt sein
 [IO.File]::WriteAllText("$d\ziehen", ''); Start-Sleep 4; $l = Get-Content "$d\log.txt" -Raw; Ok 'Glas und Schrift bleiben beim Ziehen zusammen' ($l -match 'ZIEHEN gr\S+ Abstand 0 Punkte, L\S+ je Zug ([\d.]+) ms' -and [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture) -lt 2)
 # Notch: Mitte, linke Ecke, rechte Ecke, jeweils mit Menü oder Liste
-foreach ($s in '2 0.5', '2 0', '2 1') { [IO.File]::WriteAllText("$d\stil", $s); Start-Sleep 3 }
-Remove-Item "$d\hover" -ErrorAction SilentlyContinue; Start-Sleep 2; foreach ($s in '2 0.5', '2 0', '2 1') { [IO.File]::WriteAllText("$d\stil", $s); Start-Sleep 3 }
+foreach ($st in '2 0.5', '2 0', '2 1') { [IO.File]::WriteAllText("$d\stil", $st); Start-Sleep 3 }
+Remove-Item "$d\hover" -ErrorAction SilentlyContinue; Start-Sleep 2; foreach ($st in '2 0.5', '2 0', '2 1') { [IO.File]::WriteAllText("$d\stil", $st); Start-Sleep 3 }
 [IO.File]::WriteAllText("$d\menue", ''); Start-Sleep 3; [IO.File]::WriteAllText("$d\stil", '2 0.5'); Start-Sleep 2; $l = Get-Content "$d\log.txt" -Raw; Ok 'Notch läuft' ($l -like '*GLASWAHL Notch*' -and -not $p.HasExited)
 [IO.File]::WriteAllText("$d\beenden", ''); Start-Sleep 5; $l = Get-Content "$d\log.txt" -Raw
 Ok 'Tropfen beim Start und Platsch beim Beenden' ($l -match 'TROPFEN Start \d\d+ Bilder in [\d.,]+ s \r' -and $l -match 'TROPFEN Ende \d\d+ Bilder in [\d.,]+ s \r' -and $p.HasExited)
