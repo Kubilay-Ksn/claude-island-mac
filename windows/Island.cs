@@ -417,7 +417,7 @@ namespace ClaudeIsland
         bool Tropft { get { return ton && klangAn && !Fokus; } }
         // Mit Claude auf und zu. Öffnen macht der Wächter (Extras.cs), schließen die Island selbst, wenn Claude da war und seit 8 Sekunden ganz weg ist
         public static string Kennung; bool mitClaude = true, claudeGesehen, schautMit; DateTime claudeWeg;
-        public void Mitlaufen(Mitlauf m)
+        internal void Mitlaufen(Mitlauf m)
         {
             if (mitClaude) Mitlauf.Wecke(Kennung);
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; t.Tick += (s, e) =>
