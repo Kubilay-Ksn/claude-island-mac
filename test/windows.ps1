@@ -26,7 +26,7 @@ Stop-Process $p.Id -Force; Start-Sleep 1; [IO.File]::WriteAllText("$d\einstellun
 $neu = [DateTime]::UtcNow; [IO.File]::WriteAllText("$w\.claude.json", "{`"cachedUsageUtilization`":{`"fetchedAtMs`":$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()),`"utilization`":{`"five_hour`":{`"utilization`":42,`"resets_at`":`"$($neu.AddHours(2).ToString('o'))`"},`"seven_day`":{`"utilization`":17.5,`"resets_at`":`"$($neu.AddDays(3).ToString('o'))`"}}}}")
 $bunt = Start-Process powershell "-ExecutionPolicy Bypass -File test\bunt.ps1" -PassThru -WindowStyle Hidden; Start-Sleep 6
 Sitz busy; $p = Start-Process $exe "--wurzel `"$w`" --debug `"$d`" --pipe probe --tropfen" -PassThru; Start-Sleep 12
-[IO.File]::WriteAllText("$d\menue", ''); Start-Sleep 5; [IO.File]::WriteAllText("$d\hover", ''); Start-Sleep 16; $l = Get-Content "$d\log.txt" -Raw
+[IO.File]::WriteAllText("$d\menue", ''); Start-Sleep 5; [IO.File]::WriteAllText("$d\mehr", ''); Start-Sleep 4; [IO.File]::WriteAllText("$d\hover", ''); Start-Sleep 16; $l = Get-Content "$d\log.txt" -Raw
 Ok 'Prisma-Glas läuft' ($l -like '*PRISMA an True*' -and $l -notlike '*PRISMA aus*'); Ok 'Menü öffnet sich' ($l -like '*MODUS Menue*')
 # Zusätze: Limit, Schnellauftrag, Kurzfassung, Tagesrückblick, Fokus
 Ok 'Limit gelesen' ($l -like '*LIMIT 42*')
@@ -36,7 +36,7 @@ Ok 'Schnellauftrag wird zum Link' ($l -like '*AUFTRAG claude://code/new?q=R%C3%A
 Sitz idle; Start-Sleep 14; $h = Get-Content "$d\ungelesen.json" -Raw -Encoding UTF8; Ok 'Kurzfassung hat zwei Sätze' ($h -like '*"kurz":"Die Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch."*')
 [IO.File]::WriteAllText("$d\heute", ''); Start-Sleep 4; Ok 'Tagesrückblick zählt' ((Get-Content "$d\heute.json" -Raw -Encoding UTF8) -like '*"titel":"Seite bauen"*')
 # Ziehen: Island und Glas müssen in jedem Moment gleich weit gerückt sein
-[IO.File]::WriteAllText("$d\ziehen", ''); Start-Sleep 4; $l = Get-Content "$d\log.txt" -Raw; Ok 'Glas und Schrift bleiben beim Ziehen zusammen' ($l -like '*ZIEHEN größter Abstand 0 *')
+[IO.File]::WriteAllText("$d\ziehen", ''); Start-Sleep 4; $l = Get-Content "$d\log.txt" -Raw; Ok 'Glas und Schrift bleiben beim Ziehen zusammen' ($l -match 'ZIEHEN größter Abstand 0 Punkte, Lücke je Zug ([\d.]+) ms' -and [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture) -lt 2)
 [IO.File]::WriteAllText("$d\beenden", ''); Start-Sleep 5; $l = Get-Content "$d\log.txt" -Raw
 Ok 'Tropfen beim Start und Platsch beim Beenden' ($l -match 'TROPFEN Start \d\d+ Bilder in [\d.,]+ s \r' -and $l -match 'TROPFEN Ende \d\d+ Bilder in [\d.,]+ s \r' -and $p.HasExited)
 Stop-Process $bunt.Id -Force -ErrorAction SilentlyContinue

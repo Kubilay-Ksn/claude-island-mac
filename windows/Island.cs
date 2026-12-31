@@ -56,7 +56,7 @@ namespace ClaudeIsland
         readonly Glas glas; readonly DispatcherTimer glasTakt; bool glasGeht, glasLaeuft, folgt, glasTot; readonly DispatcherTimer schnell; int schnellNoch, glasZaehler;
         readonly Annahme annahme; readonly ProjektBeobachter projekt; readonly HashSet<string> lokaleTitel = new HashSet<string>(StringComparer.OrdinalIgnoreCase); readonly Dictionary<string, DateTime> beantwortet = new Dictionary<string, DateTime>(); DateTime gezeigtSeit;
         Meldung gezeigt; readonly DispatcherTimer mausTakt;
-        readonly Prisma prisma; bool prismaGewaehlt, menueAuf; DateTime menueBis; WF.ToolStripMenuItem tonPunkt, pausePunkt;
+        readonly Prisma prisma; bool prismaGewaehlt, menueAuf; DateTime menueBis; bool menueMehr;
         Tropfen tropfen; bool tropft, nahtlos;      // Start und Beenden, siehe Tropfen.cs
         // Zusätze, siehe Extras.cs
         bool schnellAn = true, limitAn = true, kurzAn = true, tagAn = true, eingabeAuf, kuerzelBelegt; DateTime fokusBis; readonly Tagebuch tagebuch; readonly Limit limit; TextBox eingabe; IntPtr vorherVorne; volatile bool limitLiest; Neuheit neuheit; bool updatesAn = true, updateLaeuft; public bool fragtClaude;
@@ -150,6 +150,7 @@ namespace ClaudeIsland
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "enter"))) { File.Delete(System.IO.Path.Combine(debug, "enter")); Abschicken(); }
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "heute"))) { File.Delete(System.IO.Path.Combine(debug, "heute")); menueAuf = false; TagZeigen(); }
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "menue"))) { File.Delete(System.IO.Path.Combine(debug, "menue")); Menue(true); }
+            if (debug != null && File.Exists(System.IO.Path.Combine(debug, "mehr"))) { File.Delete(System.IO.Path.Combine(debug, "mehr")); Menue(true); menueMehr = true; }
             if (debug != null && zaehler % 15 == 0) Notiz("LIMIT " + (limit.Knapp == null ? "ohne Wert" : limit.Knapp.Prozent + " | " + limit.Text) + " " + limit.Fehler);
             if (debug != null && prisma != null && zaehler % 15 == 0) Notiz("PRISMA an " + Prismatisch + ", Runden " + prisma.Runden + ", gezeichnet " + prisma.Bilder + ", je Bild " + (prisma.Rechenzeit / Math.Max(1, prisma.Bilder)).ToString("0.0") + " ms, Fehler " + prisma.Fehler);
             if (debug != null && zaehler % 15 == 0) { Notiz("LAST Glas " + glasGeht + ", hell " + Hell + ", Fensterhöhe " + Height + ", CPU " + (int)Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds); }
@@ -249,7 +250,7 @@ namespace ClaudeIsland
                 meldung = m; meldungBis = jetzt.AddSeconds(m.Dauer);
             }
             Modus ziel = eingabeAuf ? Modus.Eingabe : menueAuf ? Modus.Menue : meldung != null ? Modus.Meldung : aufgaben.Count == 0 ? Modus.Weg : offen ? Modus.Liste : Vollbild() ? Modus.Weg : Modus.Kompakt;
-            string sig = ziel + "#" + string.Join(",", annahme.Alle().Select(f => f.Nr.ToString()).ToArray()) + "#" + (ziel == Modus.Eingabe ? "" : ziel == Modus.Menue ? "" + prismaGewaehlt + ton + pause + schnellAn + limitAn + kurzAn + tagAn + kuerzelBelegt + Fokusrest() : ziel == Modus.Meldung ? meldung.Kopf + meldung.Text : ziel == Modus.Weg ? "" : string.Join("\n", aufgaben.Select(a => a.Signatur()).ToArray()));
+            string sig = ziel + "#" + string.Join(",", annahme.Alle().Select(f => f.Nr.ToString()).ToArray()) + "#" + (ziel == Modus.Eingabe ? "" : ziel == Modus.Menue ? "" + prismaGewaehlt + ton + pause + schnellAn + limitAn + kurzAn + tagAn + menueMehr + updatesAn + (projekt != null && projekt.An) + neuheit.Neu + updateLaeuft + kuerzelBelegt + Fokusrest() : ziel == Modus.Meldung ? meldung.Kopf + meldung.Text : ziel == Modus.Weg ? "" : string.Join("\n", aufgaben.Select(a => a.Signatur()).ToArray()));
             if (sig == signatur) return;
             bool wechsel = ziel != modus; signatur = sig; gezeigtSeit = jetzt; modus = ziel;
             Zeige(wechsel);
@@ -767,10 +768,25 @@ namespace ClaudeIsland
         }
 
         // ---------- Menü ----------
-        void Menue(bool auf) { menueAuf = auf; menueBis = DateTime.UtcNow.AddSeconds(12); if (!auf) { drueber = false; wegSeit = DateTime.MinValue; } Aktualisiere(); }
+        void Menue(bool auf) { menueAuf = auf; menueMehr = false; menueBis = DateTime.UtcNow.AddSeconds(12); if (!auf) { drueber = false; wegSeit = DateTime.MinValue; } Aktualisiere(); }
+
+        FrameworkElement MehrBild()
+        {
+            var s = new StackPanel { Width = 380, Margin = new Thickness(16, 13, 16, 15) }; var innen = new Thickness(14, 7, 14, 8); var abstand = new Thickness(0, 7, 0, 0);
+            var kopf = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-7, 0, 0, 5) };
+            kopf.Children.Add(Klickbar(new System.Windows.Shapes.Path { Width = 10, Height = 10, Data = Geometry.Parse("M7,1 L3,5 L7,9"), Stroke = B(Schrift), StrokeThickness = 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round }, new Thickness(7), 12, () => { menueMehr = false; Aktualisiere(); }));
+            var t = T("Mehr", 14, Schrift, true, 0, 1); t.Margin = new Thickness(5, 0, 0, 0); kopf.Children.Add(t); s.Children.Add(kopf);
+            if (projekt != null) s.Children.Add(Schalter("Projekt-Meldungen", "Neues aus Claude-Projekten in der Cloud zeigen", projekt.An, () => projekt.An = !projekt.An));
+            if (Neuheit.Eingerichtet) s.Children.Add(Schalter("Nach Updates sehen", "Einmal am Tag, du entscheidest per Klick. Jetzt: " + Neuheit.Nummer, updatesAn, () => updatesAn = !updatesAn));
+            s.Children.Add(Knopf(T("Fertiges ausblenden", 12.5, Schrift, true, 0, 1), innen, abstand, () => { Abhaken(null); Menue(false); }));
+            s.Children.Add(Knopf(T("In die Mitte setzen", 12.5, Schrift, true, 0, 1), innen, abstand, () => { lage = 0.5; Platziere(); SpeichereConfig(); }));
+            s.Children.Add(Knopf(T("Claude Island beenden", 12.5, TextFarbe(Zustand.Fehler), true, 0, 1), innen, abstand, Verabschieden));
+            return new Grid { Children = { s } };
+        }
 
         FrameworkElement MenueBild()
         {
+            if (menueMehr) return MehrBild();
             var s = new StackPanel { Width = 380, Margin = new Thickness(16, 13, 16, 15) };
             var kopf = new DockPanel(); var zu = Klickbar(new System.Windows.Shapes.Path { Width = 10, Height = 10, Data = Geometry.Parse("M1,1 L9,9 M9,1 L1,9"), Stroke = B(Schrift), StrokeThickness = 1.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }, new Thickness(7), 12, () => Menue(false));
             DockPanel.SetDock(zu, Dock.Right); kopf.Children.Add(zu); kopf.Children.Add(T("Glas der Island", 14, Schrift, true, 0, 1)); s.Children.Add(kopf);
@@ -784,11 +800,11 @@ namespace ClaudeIsland
             l.Children.Add(Schalter("Fokus", rest ?? "Eine Stunde Ruhe, nur Rückfragen kommen durch", Fokus, () => fokusBis = Fokus ? DateTime.MinValue : DateTime.UtcNow.AddHours(1)));
             l.Children.Add(Schalter("Tagesrückblick", !tagAn || n == 0 ? "Abends um 20 Uhr, was Claude geschafft hat" : "Heute " + Aufgaben(n) + ", " + Dauer(tagebuch.Zeit), tagAn, () => tagAn = !tagAn));
             var r = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 9, 0, 0) }; var rand = new Thickness(0, 0, 8, 0); var innen = new Thickness(14, 5, 14, 6);
-            r.Children.Add(Knopf(T(ton ? "Ton: an" : "Ton: aus", 12.5, Schrift, true, 0, 1), innen, rand, () => tonPunkt.Checked = !tonPunkt.Checked));
-            r.Children.Add(Knopf(T(pause ? "Meldungen: aus" : "Meldungen: an", 12.5, Schrift, true, 0, 1), innen, rand, () => pausePunkt.Checked = !pausePunkt.Checked));
+            r.Children.Add(Knopf(T(ton ? "Ton: an" : "Ton: aus", 12.5, Schrift, true, 0, 1), innen, rand, () => { ton = !ton; if (ton) Klang.Spiele(false); SpeichereConfig(); Aktualisiere(); }));
+            r.Children.Add(Knopf(T(pause ? "Meldungen: aus" : "Meldungen: an", 12.5, Schrift, true, 0, 1), innen, rand, () => { pause = !pause; Aktualisiere(); }));
             if (tagAn && n > 0) r.Children.Add(Knopf(T("Heute", 12.5, Schrift, true, 0, 1), innen, rand, () => { menueAuf = false; TagZeigen(); }));
             if (neuheit.Neu != null && !updateLaeuft) { var u = Knopf(T("Update auf " + neuheit.Neu, 12.5, Schrift, true, 0, 1), new Thickness(14, 6, 14, 7), new Thickness(0, 9, 0, 0), Aktualisieren); ((TextBlock)u.Child).HorizontalAlignment = HorizontalAlignment.Center; s.Children.Add(u); }
-            r.Children.Add(Knopf(T("Mehr …", 12.5, Schrift, true, 0, 1), innen, new Thickness(0), () => { Menue(false); tray.ContextMenuStrip.Show(WF.Cursor.Position); }));
+            r.Children.Add(Knopf(T("Mehr …", 12.5, Schrift, true, 0, 1), innen, new Thickness(0), () => { menueMehr = true; menueBis = DateTime.UtcNow.AddSeconds(12); Aktualisiere(); }));
             s.Children.Add(r); return new Grid { Children = { s } };
         }
 
@@ -1055,20 +1071,9 @@ namespace ClaudeIsland
 
         void BaueTray()
         {
-            var m = new WF.ContextMenuStrip();
-            var t = new WF.ToolStripMenuItem("Ton") { Checked = ton, CheckOnClick = true }; t.CheckedChanged += (s, e) => { ton = t.Checked; if (ton) Klang.Spiele(false); SpeichereConfig(); };
-            var p = new WF.ToolStripMenuItem("Meldungen pausieren") { CheckOnClick = true }; p.CheckedChanged += (s, e) => pause = p.Checked;
-            tonPunkt = t; pausePunkt = p; t.CheckedChanged += (s, e) => Aktualisiere(); p.CheckedChanged += (s, e) => Aktualisiere();
-            m.Items.Add("Glas wechseln …", null, (s, e) => Menue(true)); m.Items.Add(new WF.ToolStripSeparator());
-            m.Items.Add(t); m.Items.Add(p);
-            if (projekt != null) { var c = new WF.ToolStripMenuItem("Projekt-Meldungen zeigen") { Checked = projekt.An, CheckOnClick = true }; c.CheckedChanged += (s, e) => { projekt.An = c.Checked; SpeichereConfig(); }; m.Items.Add(c); } m.Items.Add(new WF.ToolStripSeparator());
-            if (Neuheit.Eingerichtet) { var n = new WF.ToolStripMenuItem("Nach Updates sehen") { Checked = updatesAn, CheckOnClick = true }; n.CheckedChanged += (s, e) => { updatesAn = n.Checked; SpeichereConfig(); }; m.Items.Add(n); }
-            m.Items.Add("Fertiges ausblenden", null, (s, e) => Abhaken(null));
-            m.Items.Add("In die Mitte setzen", null, (s, e) => { lage = 0.5; Platziere(); SpeichereConfig(); });
-            m.Items.Add("Beenden", null, (s, e) => Verabschieden());
             SD.Icon ico; try { ico = SD.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location); } catch { ico = SD.SystemIcons.Application; }
-            tray = new WF.NotifyIcon { Icon = ico, Text = "Claude Island", Visible = true, ContextMenuStrip = m };
-            tray.MouseClick += (s, e) => { if (e.Button == WF.MouseButtons.Left) Menue(!menueAuf); };
+            tray = new WF.NotifyIcon { Icon = ico, Text = "Claude Island", Visible = true };
+            tray.MouseClick += (s, e) => Menue(!menueAuf);      // links wie rechts dasselbe eigene Menü
             Closed += (s, e) => tray.Dispose();
         }
 
@@ -1087,10 +1092,17 @@ namespace ClaudeIsland
         // Zieht die Island schnell hin und her und misst dabei von außen, wie weit Glas und Schrift auseinanderliegen
         void Ziehprobe()
         {
-            double start = Left; int n = 0, weit = 0, mal = 0; bool ende = false; IntPtr g = Prismatisch ? prisma.Handle : glas.Handle;
-            new Thread(() => { while (!ende) { RECT a, c, a2; if (GetWindowRect(hwnd, out a) && GetWindowRect(g, out c) && GetWindowRect(hwnd, out a2) && a.L == a2.L) { weit = Math.Max(weit, Math.Abs(a.L - c.L)); mal++; } Thread.SpinWait(2000); } }) { IsBackground = true }.Start();
+            double start = Left; int n = 0, weit = 0; bool ende = false; IntPtr g = Prismatisch ? prisma.Handle : glas.Handle; double getrennt = 0, laengste = 0; var uhr = System.Diagnostics.Stopwatch.StartNew();
+            Func<int> abstand = () => { RECT a, c; GetWindowRect(hwnd, out a); GetWindowRect(g, out c); return Math.Abs(a.L - c.L); };
+            // Windows versetzt die Fenster nacheinander. Zu sehen wäre das nur, wenn die Lücke lange genug für ein Bild offen steht, darum zählt die Dauer
+            var faden = new Thread(() => { double seit = -1; while (!ende) { double jetzt = uhr.Elapsed.TotalMilliseconds; if (abstand() == 0) { if (seit >= 0) { getrennt += jetzt - seit; laengste = Math.Max(laengste, jetzt - seit); } seit = -1; } else if (seit < 0) seit = jetzt; Thread.SpinWait(200); } }) { IsBackground = true }; faden.Start();
             zieht = true; Los(); var t = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) };
-            t.Tick += (s, e) => { Schiebe(start + Math.Sin(n * .35) * 180); if (++n < 120) return; t.Stop(); ende = true; zieht = false; Schiebe(start); Notiz("ZIEHEN größter Abstand " + weit + " Punkte bei " + mal + " Messungen"); }; t.Start();
+            t.Tick += (s, e) =>
+            {
+                weit = Math.Max(weit, abstand()); Schiebe(start + Math.Sin(n * .35) * 180); weit = Math.Max(weit, abstand()); if (++n < 120) return;
+                t.Stop(); ende = true; faden.Join(500); zieht = false; Schiebe(start);
+                Notiz("ZIEHEN größter Abstand " + weit + " Punkte, Lücke je Zug " + (getrennt / n).ToString("0.00", CultureInfo.InvariantCulture) + " ms, längste " + laengste.ToString("0.00", CultureInfo.InvariantCulture) + " ms");
+            }; t.Start();
         }
         void Notiz(string t) { if (debug != null) try { File.AppendAllText(System.IO.Path.Combine(debug, "log.txt"), DateTime.Now.ToString("HH:mm:ss.f") + " " + t + "\r\n"); } catch { } }
         void Bildschirmfoto()

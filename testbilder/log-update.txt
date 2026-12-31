@@ -1,8 +1,0 @@
-16:37:24.9 GLASWAHL Prisma True 
-16:37:24.9 GLAS True
-16:37:25.9 BEWEGT 20 Bilder in 656 ms = 30/s, längste Lücke 62 ms
-16:37:26.0 MODUS Kompakt Pille 180x34 Fenster 62
-16:37:26.1 MODUS Kompakt Pille 180x34 Fenster 62
-16:37:28.0 UPDATE 1.1.0 
-16:37:28.7 MODUS Meldung Pille 432x88 Fenster 560
-16:37:28.8 BEWEGT 18 Bilder in 828 ms = 21/s, längste Lücke 93 ms
