@@ -29,9 +29,9 @@ function wav(art) {
 function tropfenWav(ende) {
   const n = Math.floor(RATE * (ende ? 2.95 : 3.1)), a = [new Float64Array(n), new Float64Array(n)]; let saat = 5; const z = () => (saat = (saat * 16807) % 2147483647) / 2147483647, { PI, exp, sin, sqrt, min } = Math;
   // mm: Größe der Blase.  zug: wie weit der Ton hochzieht
-  const plopp = (ab, mm, laut, zug, seite) => {
+  const plopp = (ab, mm, laut, zug, seite, anlauf = 1.6) => {
     const r = mm / 1000, f = 3 / r, daempf = .66 * (.13 / r + .0072 * r ** -1.5), steigt = zug * daempf, l = sqrt(.5 - seite * .4), re = sqrt(.5 + seite * .4), n0 = Math.floor(ab * RATE), lang = min(n - n0, Math.floor(8 / daempf * RATE)); let p = z() * .4;
-    for (let i = 0; i < lang; i++) { const x = i / RATE; p += 2 * PI * min(f * 2.4, f * (1 + steigt * x)) / RATE; const v = laut * (1 - exp(-x * f * 1.6)) * exp(-x * daempf) * sin(p); a[0][n0 + i] += v * l; a[1][n0 + i] += v * re; }
+    for (let i = 0; i < lang; i++) { const x = i / RATE; p += 2 * PI * min(f * 2.4, f * (1 + steigt * x)) / RATE; const v = laut * (1 - exp(-x * f * anlauf)) * exp(-x * daempf) * sin(p); a[0][n0 + i] += v * l; a[1][n0 + i] += v * re; }
   };
   // Leises Auftippen, kurz darauf die große Blase, dann eine kleine hinterher
   const tropf = (ab, mm, laut, seite) => {
@@ -46,9 +46,10 @@ function tropfenWav(ende) {
   } else {
     const auf = .88, A = Math.floor(auf * RATE); let t0 = 0;
     for (let i = Math.floor(.3 * RATE); i < A; i++) { const f = (i / RATE - .3) / (auf - .3); t0 += (z() * 2 - 1 - t0) * .035; a[0][i] += .22 * t0 * f * f; a[1][i] += .22 * t0 * f * f; }      // Luftzug beim Fallen
-    plopp(auf, 26, .75, .22, 0); plopp(auf + .055, 17, .6, .26, 0);      // der dicke Tropfen taucht ein
-    for (const k of a) { let t1 = 0, t2 = 0, h = 0; for (let i = 0; i < RATE * .7; i++) { const x = i / RATE, g = .06 + .26 * exp(-x * 10); t1 += (z() * 2 - 1 - t1) * g; t2 += (t1 - t2) * g; h += (t2 - h) * .04; k[A + i] += (t2 - h) * .8 * (1 - exp(-x * 220)) * exp(-x * 8.5); } }
-    perlen(auf + .03, auf + .75, 90, .085, true);
+    // Der dicke Tropfen taucht weich ein: große Blasen, die ineinander übergehen und nach oben gluckern, kein Klatschen
+    plopp(auf - .01, 24, .62, .3, 0, .35); plopp(auf + .075, 17, .55, .32, -.25, .5); plopp(auf + .17, 13, .4, .32, .3, .6); plopp(auf + .275, 10, .27, .3, -.35, .8); plopp(auf + .37, 8, .17, .28, .4, .8);
+    for (const k of a) { let t1 = 0, t2 = 0, h = 0; for (let i = 0; i < RATE * .7; i++) { const x = i / RATE, g = .035 + .05 * exp(-x * 6); t1 += (z() * 2 - 1 - t1) * g; t2 += (t1 - t2) * g; h += (t2 - h) * .04; k[A + i] += (t2 - h) * .55 * (1 - exp(-x * 14)) * exp(-x * 6); } }
+    perlen(auf + .04, auf + .95, 80, .05, true);
     for (let i = 0; i < 11; i++) { const q = i / 10; tropf(auf + .2 + .98 * q ** .9 + z() * .05, 4.2 + z() * 4.5, (.3 - .17 * q) * (.65 + .35 * z()), z() * 1.7 - .85); }
   }
   // Hall eines kleinen gekachelten Raums, gut eine Sekunde lang
@@ -66,7 +67,7 @@ function tropfenWav(ende) {
 
 const ARTEN = { fertig: 0, braucht: 1, start: 2, ende: 3 };
 function spiele(art, ordner, modul) {
-  const nr = ARTEN[art], d = path.join(ordner, (nr < 2 ? 'ton-' + art : 'tropfen-1-' + art) + '.wav');
+  const nr = ARTEN[art], d = path.join(ordner, (nr < 2 ? 'ton-' + art : 'tropfen-2-' + art) + '.wav');
   if (!fs.existsSync(d)) fs.writeFileSync(d, nr < 2 ? wav(art) : tropfenWav(art === 'ende'));
   return !!modul && modul.ton(nr, d);
 }

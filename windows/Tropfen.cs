@@ -105,12 +105,12 @@ namespace ClaudeIsland
         const int R = 44100;
 
         // mm: Größe der Blase.  zug: wie weit der Ton hochzieht
-        static void Plopp(double[][] a, Random z, double ab, double mm, double laut, double zug, double seite)
+        static void Plopp(double[][] a, Random z, double ab, double mm, double laut, double zug, double seite, double anlauf = 1.6)
         {
             double r = mm / 1000, f = 3 / r, daempf = .66 * (.13 / r + .0072 * Math.Pow(r, -1.5)), steigt = zug * daempf, l = Math.Sqrt(.5 - seite * .4), re = Math.Sqrt(.5 + seite * .4), p = z.NextDouble() * .4; int n0 = (int)(ab * R), n = (int)(8 / daempf * R);
             for (int i = 0; i < n && n0 + i < a[0].Length; i++)
             {
-                double x = (double)i / R; p += 2 * Math.PI * Math.Min(f * 2.4, f * (1 + steigt * x)) / R; double v = laut * (1 - Math.Exp(-x * f * 1.6)) * Math.Exp(-x * daempf) * Math.Sin(p); a[0][n0 + i] += v * l; a[1][n0 + i] += v * re;
+                double x = (double)i / R; p += 2 * Math.PI * Math.Min(f * 2.4, f * (1 + steigt * x)) / R; double v = laut * (1 - Math.Exp(-x * f * anlauf)) * Math.Exp(-x * daempf) * Math.Sin(p); a[0][n0 + i] += v * l; a[1][n0 + i] += v * re;
             }
         }
         // Ein ganzer Tropfen: leises Auftippen, kurz darauf die große Blase, dann eine kleine hinterher
@@ -137,9 +137,10 @@ namespace ClaudeIsland
             else
             {
                 const double auf = .88; double t0 = 0; for (int i = (int)(.3 * R); i < (int)(auf * R); i++) { double f = ((double)i / R - .3) / (auf - .3); t0 += (z.NextDouble() * 2 - 1 - t0) * .035; double v = .22 * t0 * f * f; a[0][i] += v; a[1][i] += v; }      // Luftzug beim Fallen
-                Plopp(a, z, auf, 26, .75, .22, 0); Plopp(a, z, auf + .055, 17, .6, .26, 0);      // der dicke Tropfen taucht ein
-                for (int c = 0; c < 2; c++) { double t1 = 0, t2 = 0, h = 0; for (int i = 0; i < R * 7 / 10; i++) { double x = (double)i / R, g = .06 + .26 * Math.Exp(-x * 10); t1 += (z.NextDouble() * 2 - 1 - t1) * g; t2 += (t1 - t2) * g; h += (t2 - h) * .04; a[c][(int)(auf * R) + i] += (t2 - h) * .8 * (1 - Math.Exp(-x * 220)) * Math.Exp(-x * 8.5); } }
-                Perlen(a, z, auf + .03, auf + .75, 90, .085, true);
+                // Der dicke Tropfen taucht weich ein: große Blasen, die ineinander übergehen und nach oben gluckern, kein Klatschen
+                Plopp(a, z, auf - .01, 24, .62, .30, 0, .35); Plopp(a, z, auf + .075, 17, .55, .32, -.25, .5); Plopp(a, z, auf + .17, 13, .40, .32, .3, .6); Plopp(a, z, auf + .275, 10, .27, .30, -.35, .8); Plopp(a, z, auf + .37, 8, .17, .28, .4, .8);
+                for (int c = 0; c < 2; c++) { double t1 = 0, t2 = 0, h = 0; for (int i = 0; i < R * 7 / 10; i++) { double x = (double)i / R, g = .035 + .05 * Math.Exp(-x * 6); t1 += (z.NextDouble() * 2 - 1 - t1) * g; t2 += (t1 - t2) * g; h += (t2 - h) * .04; a[c][(int)(auf * R) + i] += (t2 - h) * .55 * (1 - Math.Exp(-x * 14)) * Math.Exp(-x * 6); } }
+                Perlen(a, z, auf + .04, auf + .95, 80, .05, true);
                 for (int i = 0; i < 11; i++) { double q = i / 10.0; Tropf(a, z, auf + .20 + .98 * Math.Pow(q, .9) + z.NextDouble() * .05, 4.2 + z.NextDouble() * 4.5, (.30 - .17 * q) * (.65 + .35 * z.NextDouble()), z.NextDouble() * 1.7 - .85); }
             }
             Raum(a); double max = 1e-9; foreach (var c in a) foreach (var v in c) max = Math.Max(max, Math.Abs(v));
