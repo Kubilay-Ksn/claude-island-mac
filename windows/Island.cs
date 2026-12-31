@@ -1101,7 +1101,7 @@ namespace ClaudeIsland
             {
                 weit = Math.Max(weit, abstand()); Schiebe(start + Math.Sin(n * .35) * 180); weit = Math.Max(weit, abstand()); if (++n < 120) return;
                 t.Stop(); ende = true; faden.Join(500); zieht = false; Schiebe(start);
-                Notiz("ZIEHEN größter Abstand " + weit + " Punkte, Lücke je Zug " + (getrennt / n).ToString("0.00", CultureInfo.InvariantCulture) + " ms, längste " + laengste.ToString("0.00", CultureInfo.InvariantCulture) + " ms");
+                Notiz("ZIEHEN größter Abstand " + weit + " Punkte, Lücke je Zug " + (getrennt / n).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " ms, längste " + laengste.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " ms");
             }; t.Start();
         }
         void Notiz(string t) { if (debug != null) try { File.AppendAllText(System.IO.Path.Combine(debug, "log.txt"), DateTime.Now.ToString("HH:mm:ss.f") + " " + t + "\r\n"); } catch { } }
