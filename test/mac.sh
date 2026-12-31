@@ -25,7 +25,7 @@ klick() { node test/cdp.mjs eval "(()=>{const e=[...document.querySelectorAll('.
 P="$(node test/cdp.mjs eval "(()=>{const r=[...document.querySelectorAll('.klick')].filter(x=>!x.closest('.raus')).find(x=>x.textContent==='Einschalten')?.getBoundingClientRect();return r?Math.round(screenX+r.x+r.width/2)+' '+Math.round(screenY+r.y+r.height/2):''})()" | tr -d '"')"
 echo "Knopf bei $P" | tee -a "$AUS/ergebnis.txt"; /tmp/helfer klick $P; sleep 1; ok "echter Mausklick kommt an" 'grep -q antwort.sock ~/.claude/settings.json'
 klick Einschalten; sleep 1; ok "Hook eingetragen" 'grep -q antwort.sock ~/.claude/settings.json'
-for i in $(seq 30); do klick "Ja, gern" | grep -q geklickt && break; klick "Später" >/dev/null; sleep 1; done; sleep 1; ok "Wächter für Claude läuft" 'plutil -lint ~/Library/LaunchAgents/studio.kskn.claude-island.plist >/dev/null && pgrep -f waechter.sh >/dev/null'
+for i in $(seq 30); do klick "Ja, gern" >/dev/null; klick "Später" >/dev/null; sleep 1; [ -f ~/Library/LaunchAgents/studio.kskn.claude-island.plist ] && break; done; sleep 1; ok "Wächter für Claude läuft" 'plutil -lint ~/Library/LaunchAgents/studio.kskn.claude-island.plist >/dev/null && pgrep -f waechter.sh >/dev/null'
 mkdir -p ~/.claude/sessions ~/.claude/projects/p; sleep 300 & SP=$!; V=~/.claude/projects/p/abc.jsonl
 sitz() { echo "{\"pid\":$SP,\"sessionId\":\"abc\",\"status\":\"$1\",\"waitingFor\":\"permission prompt\",\"statusUpdatedAt\":$(( ($(date +%s) - 2) * 1000 )),\"entrypoint\":\"cli\"}" > ~/.claude/sessions/$SP.json; }
 echo '{"type":"user","timestamp":"'$(date -u -v-3M +%FT%TZ)'","message":{"content":"Buchungsseite fürs Café bauen"}}' > $V
