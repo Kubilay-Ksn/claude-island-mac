@@ -1,0 +1,47 @@
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+x86_64
+OK: Claude Island läuft (/Applications/Claude Island.app). Oben am Bildschirm stellt sie zwei kurze Fragen, die beantwortet der Nutzer selbst.
+OK    läuft nach dem Einrichten
+OK    Signatur gültig
+OK    echtes Glas aktiv
+OK    nach 6 s kein Absturzmerker
+Transparenz vorher: reduziert
+Transparenz jetzt: normal
+Knopf bei 818 154
+OK    echter Mausklick kommt an
+OK    Hook eingetragen
+FEHLT Wächter für Claude läuft
+FEHLT zeigt laufende Aufgabe
+Farbspanne Island 255, Apple-Vergleich 255
+OK    Ja kommt bei Claude an
+OK    meldet fertig
+"Finder" ASN:0x0-0xf00f: (in front) 
+    bundleID="com.apple.finder"
+    bundle path="/System/Library/CoreServices/Finder.app"
+    executable path="/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"
+    pid = 404 type="Foreground" flavor=3 Version="1732.6.4.2" fileType="FNDR" creator="MACS" Arch=x86_64 
+    checkin time = 152 seconds ago, 2026/12/31 17:07:30 ( 2 minutes, 31.8382 seconds ago )
+
+130704 /Applications/Claude Island.app/Contents/MacOS/Claude Island
+ 21580 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper.app/Contents/MacOS/Electron Helper
+ 66864 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper (Renderer).app/Contents/MacOS/Electron Helper (Renderer)
+ 29756 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper.app/Contents/MacOS/Electron Helper
+OK    erkennt das vordere Programm
+OK    Töne abgespielt
+OK    fragt nicht nach dem Mikrofon
+OK    Kurzfassung hat zwei Sätze
+OK    Limit gelesen
+OK    Tagesrückblick zählt
+{"ton":true,"lage":0.5,"gefragt":1,"prisma":true,"schnell":true,"limit":true,"kurz":true,"tropfen":true,"klang":"tief","notch":true,"sprache":"de","rueckblick":true,"updates":true,"gemeldet":"1.1.0","fokusBis":0}
+OK    Schnellauftrag wird zum Link
+OK    Update wird gemeldet
+OK    Tropfen beim Start und Platsch beim Beenden
+OK    Update tauscht die Island und startet sie
+OK: Claude Island läuft (/Applications/Claude Island.app). Oben am Bildschirm stellt sie zwei kurze Fragen, die beantwortet der Nutzer selbst.
+FEHLT geht mit Claude auf und zu (1 0)
+OK    von Hand beendet bleibt zu
+OK    keine Fehler im Protokoll
+OK: Claude Island ist entfernt.
+OK    sauber entfernt
