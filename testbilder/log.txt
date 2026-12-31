@@ -1,0 +1,55 @@
+16:29:14.2 GLASWAHL Liquid
+16:29:14.2 GLAS True
+16:29:14.8 BEWEGT 4 Bilder in 150 ms = 26/s, längste Lücke 126 ms
+16:29:15.0 GLAS False
+16:29:15.5 MODUS Kompakt Pille 140x34 Fenster 62
+16:29:18.9 MODUS Kompakt Pille 140x34 Fenster 62
+16:29:19.2 MELDUNG Wartet | Seite bauen | npm test
+16:29:19.9 MODUS Meldung Pille 432x140 Fenster 560
+16:29:20.4 PRISMA an False, Runden 0, gezeichnet 0, je Bild 0.0 ms, Fehler 
+16:29:20.4 LAST Glas False, hell True, Fensterhöhe 560, CPU 343
+16:29:22.5 ANTWORT nein  | geschickt True
+16:29:23.2 MODUS Kompakt Pille 193x34 Fenster 62
+16:29:32.3 GLASWAHL Prisma True 
+16:29:32.3 GLAS True
+16:29:33.1 MODUS Meldung Pille 432x71 Fenster 560
+16:29:33.4 MODUS Meldung Pille 432x71 Fenster 560
+16:29:38.4 LIMIT 42 | 5 Std: 42 %, neu 18:29  ·  Woche: 18 %, neu So 16:29
+16:29:38.4 PRISMA an True, Runden 82, gezeichnet 3, je Bild 1.5 ms, Fehler 
+16:29:38.4 LAST Glas True, hell False, Fensterhöhe 560, CPU 328
+16:29:39.1 MODUS Weg Pille 34x34 Fenster 62
+16:29:44.6 LIMIT 42 | 5 Std: 42 %, neu 18:29  ·  Woche: 18 %, neu So 16:29
+16:29:44.6 PRISMA an True, Runden 83, gezeichnet 4, je Bild 1.6 ms, Fehler 
+16:29:44.6 LAST Glas True, hell False, Fensterhöhe 560, CPU 343
+16:29:45.3 MODUS Menue Pille 414x412 Fenster 560
+16:29:50.7 LIMIT 42 | 5 Std: 42 %, neu 18:29  ·  Woche: 18 %, neu So 16:29
+16:29:50.7 PRISMA an True, Runden 171, gezeichnet 19, je Bild 5.1 ms, Fehler 
+16:29:50.7 LAST Glas True, hell False, Fensterhöhe 560, CPU 453
+16:29:56.9 LIMIT 42 | 5 Std: 42 %, neu 18:29  ·  Woche: 18 %, neu So 16:29
+16:29:56.9 PRISMA an True, Runden 220, gezeichnet 19, je Bild 5.1 ms, Fehler 
+16:29:56.9 LAST Glas True, hell False, Fensterhöhe 560, CPU 453
+16:30:03.0 LIMIT 42 | 5 Std: 42 %, neu 18:29  ·  Woche: 18 %, neu So 16:29
+16:30:03.0 PRISMA an True, Runden 263, gezeichnet 19, je Bild 5.1 ms, Fehler 
+16:30:03.0 LAST Glas True, hell False, Fensterhöhe 560, CPU 468
+16:30:06.0 BEWEGT 4 Bilder in 335 ms = 11/s, längste Lücke 179 ms
+16:30:06.3 MODUS Eingabe Pille 426x91 Fenster 560
+16:30:06.4 MODUS Eingabe Pille 426x91 Fenster 560
+16:30:09.3 AUFTRAG claude://code/new?q=R%C3%A4um%20den%20Download-Ordner%20auf%20%26%20sag%2C%20was%20weg%20kann
+16:30:09.4 LIMIT 42 | 5 Std: 42 %, neu 18:29  ·  Woche: 18 %, neu So 16:29
+16:30:09.4 PRISMA an True, Runden 339, gezeichnet 24, je Bild 4.7 ms, Fehler 
+16:30:09.4 LAST Glas True, hell False, Fensterhöhe 560, CPU 828
+16:30:09.5 BEWEGT 4 Bilder in 109 ms = 36/s, längste Lücke 78 ms
+16:30:10.1 MODUS Liste Pille 414x100 Fenster 560
+16:30:11.4 MELDUNG Fertig | Seite bauen | Die Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch. Dritter Satz.
+16:30:12.1 MODUS Meldung Pille 432x106 Fenster 560
+16:30:15.6 LIMIT 42 | 5 Std: 42 %, neu 18:29  ·  Woche: 18 %, neu So 16:29
+16:30:15.6 PRISMA an True, Runden 435, gezeichnet 30, je Bild 4.1 ms, Fehler 
+16:30:15.6 LAST Glas True, hell False, Fensterhöhe 560, CPU 875
+16:30:19.2 MODUS Liste Pille 414x134 Fenster 560
+16:30:21.7 LIMIT 42 | 5 Std: 42 %, neu 18:29  ·  Woche: 18 %, neu So 16:29
+16:30:21.7 PRISMA an True, Runden 514, gezeichnet 32, je Bild 4.0 ms, Fehler 
+16:30:21.7 LAST Glas True, hell False, Fensterhöhe 560, CPU 968
+16:30:26.1 MODUS Meldung Pille 432x71 Fenster 560
+16:30:27.9 LIMIT 42 | 5 Std: 42 %, neu 18:29  ·  Woche: 18 %, neu So 16:29
+16:30:27.9 PRISMA an True, Runden 599, gezeichnet 35, je Bild 3.8 ms, Fehler 
+16:30:27.9 LAST Glas True, hell False, Fensterhöhe 560, CPU 1015

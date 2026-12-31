@@ -1,0 +1,12 @@
+﻿OK    exe gebaut
+OK    läuft
+OK    Hook genau einmal, Rest erhalten
+OK    Antwort kommt bei Claude an
+OK    Prisma-Glas läuft
+OK    Menü öffnet sich
+OK    Limit gelesen
+OK    Schnellauftrag wird zum Link
+OK    Kurzfassung hat zwei Sätze
+OK    Tagesrückblick zählt
+FEHLT Tropfen beim Start und Platsch beim Beenden
+OK    sauber entfernt
