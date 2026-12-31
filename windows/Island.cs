@@ -415,7 +415,8 @@ namespace ClaudeIsland
             var weg = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(35) }; weg.Tick += (s, e) => { weg.Stop(); modus = Modus.Weg; Verstecke(); }; weg.Start();
         }
         bool Tropft { get { return ton && klangAn && !Fokus; } }
-        // Mit Claude auf und zu. Öffnen macht der Wächter (Extras.cs), schließen die Island selbst, wenn Claude da war und seit 8 Sekunden ganz weg ist
+        // Mit Claude auf und zu. Öffnen macht der Wächter (Extras.cs), schließen die Island selbst, wenn Claude da war und seit 8 Sekunden ganz weg ist.
+        // Arbeitet noch ein Hermes-Team, bleibt sie bis zu dessen Ende
         public static string Kennung; bool mitClaude = true, claudeGesehen, schautMit; DateTime claudeWeg;
         internal void Mitlaufen(Mitlauf m)
         {
@@ -427,7 +428,7 @@ namespace ClaudeIsland
                 {
                     schautMit = false; if (da) { claudeGesehen = true; claudeWeg = DateTime.MinValue; return; }
                     if (!claudeGesehen || !mitClaude) return; if (claudeWeg == DateTime.MinValue) claudeWeg = DateTime.UtcNow;
-                    if ((DateTime.UtcNow - claudeWeg).TotalSeconds > 8 && !menueAuf && !eingabeAuf && !tropft && !updateLaeuft) { Notiz("CLAUDE ist zu"); t.Stop(); Verabschieden(); }
+                    if ((DateTime.UtcNow - claudeWeg).TotalSeconds > 8 && !menueAuf && !eingabeAuf && !tropft && !updateLaeuft && meldung == null && schlange.Count == 0 && !aufgaben.Any(x => !x.Ungelesen && (x.Zustand == Zustand.Arbeitet || x.Zustand == Zustand.Wartet))) { Notiz("CLAUDE ist zu"); t.Stop(); Verabschieden(); }
                 })); });
             }; t.Start();
         }
