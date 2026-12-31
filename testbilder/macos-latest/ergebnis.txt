@@ -1,0 +1,37 @@
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+arm64
+OK: Claude Island läuft (/Applications/Claude Island.app). Oben am Bildschirm stellt sie zwei kurze Fragen, die beantwortet der Nutzer selbst.
+OK    läuft nach dem Einrichten
+OK    Signatur gültig
+OK    echtes Glas aktiv
+OK    nach 6 s kein Absturzmerker
+Transparenz vorher: reduziert
+Transparenz jetzt: normal
+Knopf bei 370 142
+OK    echter Mausklick kommt an
+OK    Hook eingetragen
+OK    Autostart eingetragen
+OK    zeigt laufende Aufgabe
+Farbspanne Island 121, Apple-Vergleich 145
+OK    Ja kommt bei Claude an
+OK    meldet fertig
+"Finder" ASN:0x0-0xe00e: (in front) 
+    bundleID="com.apple.finder"
+    bundle path="/System/Library/CoreServices/Finder.app"
+    executable path="/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"
+    pid = 386 type="Foreground" flavor=3 Version="1828.6.1" fileType="FNDR" creator="MACS" Arch=ARM64 
+    coalition: 410
+    checkin time = 2026/12/31 02:48:24 ( 6 minutes, 54.4306 seconds ago )
+
+162064 /Applications/Claude Island.app/Contents/MacOS/Claude Island
+ 85328 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper.app/Contents/MacOS/Electron Helper
+ 47712 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper.app/Contents/MacOS/Electron Helper
+105712 /Applications/Claude Island.app/Contents/Frameworks/Electron Helper (Renderer).app/Contents/MacOS/Electron Helper (Renderer)
+OK    erkennt das vordere Programm
+OK    Töne abgespielt
+OK    fragt nicht nach dem Mikrofon
+OK    keine Fehler im Protokoll
+OK: Claude Island ist entfernt.
+OK    sauber entfernt
