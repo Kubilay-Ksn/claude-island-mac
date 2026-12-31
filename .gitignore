@@ -1,0 +1,4 @@
+glas-*.o
+.DS_Store
+*.exe
+ergebnis/

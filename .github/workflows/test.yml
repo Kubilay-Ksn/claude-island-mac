@@ -1,0 +1,24 @@
+# Sparsam starten: Mac-Minuten zählen in privaten Repositories zehnfach.
+# Von Hand oder per Push auf einen claude/-Zweig mit [test mac] bzw. [test windows] in der Commit-Nachricht.
+name: Test
+on:
+  workflow_dispatch:
+  push: { branches: ['claude/**'] }
+permissions: { contents: read }
+jobs:
+  mac:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test mac]')
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test test/logik.test.js && bash test/mac.sh
+      - { if: always(), uses: actions/upload-artifact@v4, with: { name: mac, path: ergebnis, retention-days: 5 } }
+  windows:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test windows]')
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - { shell: powershell, run: .\test\windows.ps1 }
+      - { if: always(), uses: actions/upload-artifact@v4, with: { name: windows, path: ergebnis, retention-days: 5 } }

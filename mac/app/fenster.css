@@ -1,0 +1,45 @@
+@property --dreh { syntax: '<angle>'; inherits: false; initial-value: -60deg; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; cursor: default; }
+body { font: 12px/1.35 -apple-system, system-ui, "Inter", sans-serif; color: #fff; -webkit-font-smoothing: antialiased;
+  --grau: #dedee3; --blau: #4fa8ff; --orange: #ff9f0a; --gruen: #30d158; --rot: #ff453a; --spur: rgba(255,255,255,.3); --leise: rgba(255,255,255,.2); }
+#insel { position: absolute; opacity: 0; overflow: hidden; background: rgba(14,14,18,.84); }
+.glas #insel { background: rgba(16,16,20,.18); }
+#rand, #leuchte { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px; background: linear-gradient(135deg, rgba(255,255,255,.44), rgba(255,255,255,.12) 35%, rgba(255,255,255,.06) 65%, rgba(255,255,255,.28));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+#leuchte { padding: 1.8px; opacity: 0; background: var(--f); }
+#leuchte.fertig { background: linear-gradient(calc(90deg + var(--dreh)), transparent 45%, var(--f) 75%, #c3f3cf); animation: rundum 1.9s cubic-bezier(.65,0,.35,1) both, auf 2.1s both; }
+#leuchte.braucht { animation: puls 1.5s ease-in-out infinite; }
+#leuchte.dauer { opacity: .8; }
+#schimmer { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(85% 160% at 9% 40%, color-mix(in srgb, var(--f) 58%, transparent), color-mix(in srgb, var(--f) 20%, transparent) 50%, transparent); }
+#schimmer.fertig { animation: kurz 1.5s both; } #schimmer.braucht { animation: kurz .9s 2 both; }
+@keyframes rundum { from { --dreh: -60deg; } to { --dreh: 400deg; } }
+@keyframes auf { 0% { opacity: 0; } 12%, 64% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes kurz { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes puls { 0%, 100% { opacity: 1; } 50% { opacity: .22; } }
+#halter > div { position: absolute; top: 0; left: 50%; translate: -50% 0; transform-origin: 50% 0; }
+#halter > .rein { animation: rein .42s cubic-bezier(.22,1,.36,1) both; } #halter > .raus { opacity: 0; transition: opacity .13s; pointer-events: none; }
+@keyframes rein { from { opacity: 0; transform: scale(.95); } }
+.t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fett { font-weight: 600; } .grau { color: var(--grau); }
+.mehr { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--n); }
+.klick { cursor: pointer; border-radius: 13px; } .klick.drauf { background: rgba(255,255,255,.12); } .knopf { background: var(--leise); } .knopf.drauf { background: rgba(255,255,255,.36); }
+.wartet { color: #ffc466; } .fertig { color: #7bf09a; } .fehler { color: #ffa39c; } .arbeitet { color: var(--blau); }
+.kompakt { height: 32px; display: flex; align-items: center; padding: 0 13px 0 9px; white-space: nowrap; font-size: 12px; }
+.kompakt .haupt { font-size: 12.5px; margin-left: 9px; max-width: 220px; } .kompakt .zahl { margin-left: 10px; font-variant-numeric: tabular-nums; }
+.plus { margin: 0 -4px 0 9px; height: 17px; line-height: 17px; padding: 0 6px; border-radius: 9px; background: var(--leise); font-size: 11px; font-weight: 600; } .plus.gruen { background: rgba(48,209,88,.45); }
+.liste { width: 412px; padding: 8px; } .zeile { position: relative; padding: 9px 12px 10px 50px; border-radius: 18px; } .zeile > .ring { position: absolute; left: 12px; top: 15px; }
+.zeile .oben { display: flex; gap: 12px; justify-content: space-between; } .zeile .titel { font-size: 13.5px; } .zeile .uhr { flex: none; font-variant-numeric: tabular-nums; line-height: 18px; }
+.balken { display: flex; gap: 3px; height: 4px; margin: 9px 0 2px; } .balken i { flex: 1; border-radius: 2px; background: var(--spur); } .balken .completed { background: var(--blau); } .balken.gruen .completed { background: var(--gruen); } .balken .in_progress { background: #b5daff; }
+.schritt { display: flex; align-items: center; gap: 9px; padding: 2.5px 0; } .schritte { margin-top: 7px; } .schritt svg { flex: none; }
+.weitere { padding: 2px 0 8px 50px; }
+.meldung { width: 430px; padding: 15px 16px 16px 18px; } .meldung .reihe { display: flex; align-items: center; } .meldung .text { flex: 1; min-width: 0; margin-left: 14px; } .meldung .kopf { font-size: 14px; } .meldung .titel { font-size: 12.5px; }
+.meldung .oeffnen { margin-left: 14px; padding: 6px 14px 7px; border-radius: 15px; font-size: 12.5px; font-weight: 600; flex: none; }
+.antwort { margin-top: 7px; } .code { font: 11.5px/1.4 ui-monospace, Menlo, monospace; background: var(--leise); border-radius: 9px; padding: 5px 9px 6px; } .frage { font-size: 12.5px; }
+.option { display: flex; align-items: center; gap: 9px; margin-top: 6px; padding: 5px 10px 6px 8px; } .option b { flex: none; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 10px; background: var(--leise); font-size: 11.5px; font-weight: 600; } .option > div { min-width: 0; }
+.knoepfe { display: flex; gap: 8px; margin-top: 8px; } .knoepfe .knopf { padding: 5px 20px 6px; font-size: 12.5px; font-weight: 600; }
+.ring { flex: none; display: block; } .ring .dreht { transform-origin: 50% 50%; animation: dreht 1.4s linear infinite; } .ring .blinkt, .balken.lebt .in_progress { animation: puls 1.8s ease-in-out infinite; }
+@keyframes dreht { to { transform: rotate(360deg); } }
+.gross { overflow: visible; } .gross.neu .mitte { transform-origin: 50% 50%; animation: springt .5s .06s cubic-bezier(.34,1.8,.64,1) both; } .gross.neu .haken { stroke-dasharray: 1; animation: malt .38s .3s ease-out both; }
+.gross.neu .welle { transform-origin: 50% 50%; animation: welle .85s .22s ease-out both; } .gross.neu.dreimal .welle { animation-iteration-count: 3; } .gross .welle { opacity: 0; }
+@keyframes springt { from { transform: scale(.3); } } @keyframes malt { from { stroke-dashoffset: 1; opacity: 0; } 15% { opacity: 1; } to { stroke-dashoffset: 0; } } @keyframes welle { from { opacity: .85; transform: scale(1); } to { opacity: 0; transform: scale(1.85); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #leuchte.braucht { opacity: .8; } }
