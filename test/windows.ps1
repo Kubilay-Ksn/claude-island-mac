@@ -19,6 +19,13 @@ Sitz busy; Start-Sleep 4
 $h = Start-Process cmd "/c type `"$w\q.json`" | `"$exe`" --hook --pipe probe > `"$w\a.txt`"" -PassThru -WindowStyle Hidden
 Start-Sleep 1; Sitz waiting; Start-Sleep 3; [IO.File]::WriteAllText("$d\antwort", 'nein'); Start-Sleep 3
 Ok 'Antwort kommt bei Claude an' ((Get-Content "$w\a.txt" -Raw) -like '*"behavior":"deny"*')
+# Prisma-Glas vor buntem Grund: Menü auf, Kante liest den Bildschirm ohne die Island selbst
+Stop-Process $p.Id -Force; Start-Sleep 1; [IO.File]::WriteAllText("$d\einstellungen.json", '{"ton":false,"prisma":true,"lage":0.5}')
+$bunt = Start-Process powershell "-ExecutionPolicy Bypass -File test\bunt.ps1" -PassThru -WindowStyle Hidden; Start-Sleep 6
+Sitz busy; $p = Start-Process $exe "--wurzel `"$w`" --debug `"$d`" --pipe probe" -PassThru; Start-Sleep 8
+[IO.File]::WriteAllText("$d\menue", ''); Start-Sleep 5; [IO.File]::WriteAllText("$d\hover", ''); Start-Sleep 16; $l = Get-Content "$d\log.txt" -Raw
+Ok 'Prisma-Glas läuft' ($l -like '*PRISMA an True*' -and $l -notlike '*PRISMA aus*'); Ok 'Menü öffnet sich' ($l -like '*MODUS Menue*')
+Stop-Process $bunt.Id -Force -ErrorAction SilentlyContinue
 Copy-Item "$d\*" $aus -Force -ErrorAction SilentlyContinue; Stop-Process $p.Id -Force -ErrorAction SilentlyContinue
 powershell -ExecutionPolicy Bypass -File windows\installieren.ps1 -Entfernen *>&1 | Tee-Object "$aus/entfernen.txt"
 $o = [IO.File]::ReadAllText($s) | ConvertFrom-Json; Ok 'sauber entfernt' (-not (Test-Path $exe) -and -not $o.hooks.PSObject.Properties['PermissionRequest'] -and $o.hooks.Stop.Count -eq 1)

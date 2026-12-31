@@ -18,6 +18,6 @@ $refs = 'PresentationFramework','PresentationCore','WindowsBase' | ForEach-Objec
 $refs += 'System.Xaml','System.Web.Extensions','System.Windows.Forms','System.Drawing','System.Core','System.Runtime','System.Runtime.WindowsRuntime','System.Runtime.InteropServices.WindowsRuntime','System.Numerics','System.Numerics.Vectors' | ForEach-Object { "/r:$net\$_.dll" }
 # Beschreibungen der Windows-eigenen Glas-Funktionen, liegen auf jedem Windows 11
 $refs += 'Windows.UI','Windows.Foundation','Windows.System','Windows.Graphics','Windows.ApplicationModel','Windows.Data' | ForEach-Object { "/r:$env:WINDIR\System32\WinMetadata\$_.winmd" }
-& "$net\csc.exe" /nologo /codepage:65001 /optimize+ /target:winexe /platform:x64 "/win32icon:$ico" "/out:$Ziel" $refs (Join-Path $PSScriptRoot 'Daten.cs') (Join-Path $PSScriptRoot 'Kskn.cs') (Join-Path $PSScriptRoot 'Antwort.cs') (Join-Path $PSScriptRoot 'Projekt.cs') (Join-Path $PSScriptRoot 'Glas.cs') (Join-Path $PSScriptRoot 'Island.cs')
+& "$net\csc.exe" /nologo /codepage:65001 /optimize+ /target:winexe /platform:x64 "/win32icon:$ico" "/out:$Ziel" $refs (Join-Path $PSScriptRoot 'Daten.cs') (Join-Path $PSScriptRoot 'Kskn.cs') (Join-Path $PSScriptRoot 'Antwort.cs') (Join-Path $PSScriptRoot 'Projekt.cs') (Join-Path $PSScriptRoot 'Glas.cs') (Join-Path $PSScriptRoot 'Prisma.cs') (Join-Path $PSScriptRoot 'Island.cs')
 if ($LASTEXITCODE) { throw 'Bauen fehlgeschlagen' }
 "Fertig: $Ziel"

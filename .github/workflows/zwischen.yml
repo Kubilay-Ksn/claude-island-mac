@@ -1,0 +1,16 @@
+name: Zwischentest
+on: { push: { branches: [claude/project-thread-hpfqoh] } }
+permissions: { contents: write }
+jobs:
+  windows:
+    if: contains(github.event.head_commit.message, '[test]')
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - { shell: powershell, run: .\test\windows.ps1 }
+      - if: always()
+        shell: bash
+        run: |
+          git config user.name test; git config user.email test@users.noreply.github.com
+          rm -rf testbilder; cp -r ergebnis testbilder; rm -f testbilder/settings.json; git add -f testbilder; git commit -qm "Testbilder"; git pull -q --rebase; git push -q
