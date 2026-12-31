@@ -1,0 +1,134 @@
+16:55:45.6 GLASWAHL Liquid
+16:55:45.6 GLAS True
+16:55:46.2 BEWEGT 4 Bilder in 185 ms = 21/s, längste Lücke 169 ms
+16:55:46.9 MODUS Kompakt Pille 138x34 Fenster 62
+16:55:47.1 BEWEGT 20 Bilder in 843 ms = 23/s, längste Lücke 187 ms
+16:55:47.1 GLAS False
+16:55:50.3 MODUS Kompakt Pille 138x34 Fenster 62
+16:55:50.9 MELDUNG Wartet | Seite bauen | npm test
+16:55:51.7 LIMIT ohne Wert 
+16:55:51.7 PRISMA an False, Runden 0, gezeichnet 0, je Bild 0.0 ms, Fehler 
+16:55:51.7 LAST Glas False, hell True, Fensterhöhe 560, CPU 562
+16:55:51.7 MODUS Meldung Pille 439.763636172837x142.823139732646 Fenster 560
+16:55:52.2 BEWEGT 69 Bilder in 1203 ms = 57/s, längste Lücke 62 ms
+16:55:53.7 ANTWORT nein  | geschickt True
+16:55:54.3 BEWEGT 35 Bilder in 578 ms = 60/s, längste Lücke 46 ms
+16:55:54.4 MODUS Kompakt Pille 157x34 Fenster 62
+16:56:03.7 GLASWAHL Prisma True 
+16:56:03.7 GLAS True
+16:56:05.5 TROPFEN Start 30 Bilder in 1.77 s 
+16:56:06.1 BEWEGT 17 Bilder in 629 ms = 26/s, längste Lücke 62 ms
+16:56:06.2 MODUS Meldung Pille 432x71 Fenster 560
+16:56:09.8 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:56:09.8 PRISMA an True, Runden 69, gezeichnet 15, je Bild 1.7 ms, Fehler 
+16:56:09.8 LAST Glas True, hell False, Fensterhöhe 560, CPU 390
+16:56:11.9 BEWEGT 18 Bilder in 428 ms = 42/s, längste Lücke 78 ms
+16:56:12.2 MODUS Weg Pille 35.2811246007859x34.1190995231887 Fenster 62
+16:56:16.0 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:56:16.0 PRISMA an True, Runden 110, gezeichnet 36, je Bild 1.6 ms, Fehler 
+16:56:16.0 LAST Glas True, hell False, Fensterhöhe 560, CPU 625
+16:56:16.3 MODUS Menue Pille 414x412 Fenster 560
+16:56:16.5 BEWEGT 18 Bilder in 875 ms = 20/s, längste Lücke 93 ms
+16:56:21.4 BEWEGT 19 Bilder in 570 ms = 33/s, längste Lücke 62 ms
+16:56:21.6 MODUS Menue Pille 414x301 Fenster 560
+16:56:22.1 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:56:22.1 PRISMA an True, Runden 213, gezeichnet 64, je Bild 2.8 ms, Fehler 
+16:56:22.1 LAST Glas True, hell False, Fensterhöhe 560, CPU 1515
+16:56:22.9 BEWEGT 14 Bilder in 450 ms = 31/s, längste Lücke 78 ms
+16:56:23.2 MODUS Weg Pille 35.0604930477353x34.745135904593 Fenster 62
+16:56:25.7 MODUS Liste Pille 414x100 Fenster 560
+16:56:25.7 BEWEGT 18 Bilder in 828 ms = 21/s, längste Lücke 78 ms
+16:56:28.2 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:56:28.2 PRISMA an True, Runden 287, gezeichnet 93, je Bild 2.4 ms, Fehler 
+16:56:28.2 LAST Glas True, hell False, Fensterhöhe 560, CPU 1890
+16:56:34.3 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:56:34.3 PRISMA an True, Runden 350, gezeichnet 93, je Bild 2.4 ms, Fehler 
+16:56:34.3 LAST Glas True, hell False, Fensterhöhe 560, CPU 2437
+16:56:40.4 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:56:40.4 PRISMA an True, Runden 393, gezeichnet 93, je Bild 2.4 ms, Fehler 
+16:56:40.4 LAST Glas True, hell False, Fensterhöhe 560, CPU 2890
+16:56:41.6 BEWEGT 11 Bilder in 640 ms = 17/s, längste Lücke 156 ms
+16:56:41.6 MODUS Eingabe Pille 426x91 Fenster 560
+16:56:41.6 MODUS Eingabe Pille 426x91 Fenster 560
+16:56:44.6 AUFTRAG claude://code/new?q=R%C3%A4um%20den%20Download-Ordner%20auf%20%26%20sag%2C%20was%20weg%20kann
+16:56:45.1 BEWEGT 15 Bilder in 500 ms = 30/s, längste Lücke 62 ms
+16:56:45.3 MODUS Liste Pille 414x100 Fenster 560
+16:56:46.6 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:56:46.6 PRISMA an True, Runden 504, gezeichnet 119, je Bild 2.8 ms, Fehler 
+16:56:46.6 LAST Glas True, hell False, Fensterhöhe 560, CPU 3281
+16:56:46.6 MELDUNG Fertig | Seite bauen | Die Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch. Dritter Satz.
+16:56:47.2 BEWEGT 13 Bilder in 562 ms = 23/s, längste Lücke 78 ms
+16:56:47.4 MODUS Meldung Pille 432x106 Fenster 560
+16:56:49.2 UPDATE keins The remote server returned an error: (404) Not Found.
+16:56:52.8 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:56:52.8 PRISMA an True, Runden 590, gezeichnet 132, je Bild 2.7 ms, Fehler 
+16:56:52.8 LAST Glas True, hell False, Fensterhöhe 560, CPU 4031
+16:56:54.5 BEWEGT 16 Bilder in 536 ms = 29/s, längste Lücke 78 ms
+16:56:54.7 MODUS Liste Pille 414x134 Fenster 560
+16:56:58.9 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:56:58.9 PRISMA an True, Runden 680, gezeichnet 147, je Bild 2.7 ms, Fehler 
+16:56:58.9 LAST Glas True, hell False, Fensterhöhe 560, CPU 4343
+16:57:01.0 BEWEGT 15 Bilder in 457 ms = 32/s, längste Lücke 62 ms
+16:57:01.3 MODUS Meldung Pille 432x71 Fenster 560
+16:57:05.1 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:57:05.1 PRISMA an True, Runden 777, gezeichnet 172, je Bild 2.6 ms, Fehler 
+16:57:05.1 LAST Glas True, hell False, Fensterhöhe 560, CPU 4937
+16:57:08.3 ZIEHEN größter Abstand 0 Punkte, Lücke je Zug 0.02 ms, längste 0.07 ms
+16:57:08.4 BEWEGT 239 Bilder in 3718 ms = 64/s, längste Lücke 15 ms
+16:57:08.7 GLASWAHL Notch
+16:57:09.4 MODUS Meldung Pille 432x71 Fenster 560
+16:57:09.4 MODUS Meldung Pille 432x71 Fenster 560
+16:57:09.5 MODUS Meldung Pille 432x71 Fenster 560
+16:57:09.6 MODUS Meldung Pille 432x71 Fenster 560
+16:57:11.3 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:57:11.3 PRISMA an False, Runden 884, gezeichnet 280, je Bild 2.4 ms, Fehler 
+16:57:11.3 LAST Glas True, hell False, Fensterhöhe 560, CPU 8328
+16:57:11.7 GLASWAHL Notch
+16:57:12.4 MODUS Meldung Pille 432x71 Fenster 560
+16:57:12.4 MODUS Meldung Pille 432x71 Fenster 560
+16:57:12.4 MODUS Meldung Pille 432x71 Fenster 560
+16:57:12.4 MODUS Meldung Pille 432x71 Fenster 560
+16:57:14.9 GLASWAHL Notch
+16:57:15.6 MODUS Meldung Pille 432x71 Fenster 560
+16:57:15.6 MODUS Meldung Pille 432x71 Fenster 560
+16:57:15.7 MODUS Meldung Pille 432x71 Fenster 560
+16:57:15.7 MODUS Meldung Pille 432x71 Fenster 560
+16:57:16.3 BEWEGT 31 Bilder in 507 ms = 61/s, längste Lücke 39 ms
+16:57:16.5 MODUS Liste Pille 414x134 Fenster 560
+16:57:17.4 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:57:17.4 PRISMA an False, Runden 884, gezeichnet 280, je Bild 2.4 ms, Fehler 
+16:57:17.4 LAST Glas True, hell False, Fensterhöhe 560, CPU 8406
+16:57:18.4 BEWEGT 35 Bilder in 575 ms = 60/s, längste Lücke 46 ms
+16:57:18.6 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:19.9 GLASWAHL Notch
+16:57:20.6 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:20.6 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:20.6 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:20.6 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:22.7 GLASWAHL Notch
+16:57:23.4 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:23.5 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:23.5 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:23.5 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:23.5 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:57:23.5 PRISMA an False, Runden 884, gezeichnet 280, je Bild 2.4 ms, Fehler 
+16:57:23.5 LAST Glas True, hell False, Fensterhöhe 62, CPU 8500
+16:57:25.6 GLASWAHL Notch
+16:57:26.3 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:26.3 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:26.4 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:26.4 MODUS Kompakt Pille 177x34 Fenster 62
+16:57:29.5 BEWEGT 41 Bilder in 687 ms = 59/s, längste Lücke 46 ms
+16:57:29.6 MODUS Menue Pille 414x412 Fenster 560
+16:57:29.7 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:57:29.7 PRISMA an False, Runden 884, gezeichnet 280, je Bild 2.4 ms, Fehler 
+16:57:29.7 LAST Glas True, hell False, Fensterhöhe 560, CPU 8671
+16:57:31.7 GLASWAHL Notch
+16:57:32.4 MODUS Menue Pille 414x412 Fenster 560
+16:57:32.4 MODUS Menue Pille 414x412 Fenster 560
+16:57:32.4 MODUS Menue Pille 414x412 Fenster 560
+16:57:32.5 MODUS Menue Pille 414x412 Fenster 560
+16:57:35.8 LIMIT 42 | 5 h: 42 %, resets 18:55  ·  Week: 18 %, resets Sun 16:55 
+16:57:35.8 PRISMA an False, Runden 884, gezeichnet 280, je Bild 2.4 ms, Fehler 
+16:57:35.8 LAST Glas True, hell False, Fensterhöhe 560, CPU 8718
+16:57:35.9 TROPFEN Ende 30 Bilder in 2.13 s 
