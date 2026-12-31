@@ -36,7 +36,7 @@ Ok 'Schnellauftrag wird zum Link' ($l -like '*AUFTRAG claude://code/new?q=R%C3%A
 Sitz idle; Start-Sleep 14; $h = Get-Content "$d\ungelesen.json" -Raw -Encoding UTF8; Ok 'Kurzfassung hat zwei Sätze' ($h -like '*"kurz":"Die Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch."*')
 [IO.File]::WriteAllText("$d\heute", ''); Start-Sleep 4; Ok 'Tagesrückblick zählt' ((Get-Content "$d\heute.json" -Raw -Encoding UTF8) -like '*"titel":"Seite bauen"*')
 # Ziehen: Island und Glas müssen in jedem Moment gleich weit gerückt sein
-[IO.File]::WriteAllText("$d\ziehen", ''); Start-Sleep 4; $l = Get-Content "$d\log.txt" -Raw; Ok 'Glas und Schrift bleiben beim Ziehen zusammen' ($l -match 'ZIEHEN größter Abstand 0 Punkte, Lücke je Zug ([\d.]+) ms' -and [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture) -lt 2)
+[IO.File]::WriteAllText("$d\ziehen", ''); Start-Sleep 4; $l = Get-Content "$d\log.txt" -Raw; Ok 'Glas und Schrift bleiben beim Ziehen zusammen' ($l -match 'ZIEHEN gr\S+ Abstand 0 Punkte, L\S+ je Zug ([\d.]+) ms' -and [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture) -lt 2)
 [IO.File]::WriteAllText("$d\beenden", ''); Start-Sleep 5; $l = Get-Content "$d\log.txt" -Raw
 Ok 'Tropfen beim Start und Platsch beim Beenden' ($l -match 'TROPFEN Start \d\d+ Bilder in [\d.,]+ s \r' -and $l -match 'TROPFEN Ende \d\d+ Bilder in [\d.,]+ s \r' -and $p.HasExited)
 Stop-Process $bunt.Id -Force -ErrorAction SilentlyContinue
