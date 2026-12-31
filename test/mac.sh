@@ -30,7 +30,8 @@ mkdir -p ~/.claude/sessions ~/.claude/projects/p; sleep 300 & SP=$!; V=~/.claude
 sitz() { echo "{\"pid\":$SP,\"sessionId\":\"abc\",\"status\":\"$1\",\"waitingFor\":\"permission prompt\",\"statusUpdatedAt\":$(( ($(date +%s) - 2) * 1000 )),\"entrypoint\":\"cli\"}" > ~/.claude/sessions/$SP.json; }
 echo '{"type":"user","timestamp":"'$(date -u -v-3M +%FT%TZ)'","message":{"content":"Buchungsseite fürs Café bauen"}}' > $V
 echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"TodoWrite","input":{"todos":[{"content":"Entwurf ansehen","status":"completed"},{"content":"Formular bauen","status":"in_progress"},{"content":"Testen","status":"pending"}]}},{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"npm install && npm test"}}]}}' >> $V
-sitz busy; sleep 7; bild 3-arbeitet; ok "zeigt laufende Aufgabe" 'node test/cdp.mjs eval "document.body.innerText" | grep -q "Formular bauen"'
+sitz busy; sleep 7; for i in 1 2 3 4 5; do klick "Später" | grep -q geklickt && sleep 2 && break; sleep 1; done; bild 3-arbeitet;      # der Hinweis auf eine neue Version kann noch davor liegen
+ ok "zeigt laufende Aufgabe" 'node test/cdp.mjs eval "document.body.innerText" | grep -q "Formular bauen"'
 BEFEHL="$(node -p "require('./mac/app/antwort').BEFEHL")"
 echo '{"session_id":"abc","tool_name":"Bash","tool_input":{"command":"npm install && npm test"}}' | sh -c "$BEFEHL" > /tmp/antwort & 
 sleep .5; sitz waiting; sleep 3; bild 4-freigabe
