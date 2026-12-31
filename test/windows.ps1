@@ -9,6 +9,8 @@ Ok 'exe gebaut' (Test-Path $exe); Ok 'läuft' ([bool](Get-Process 'Claude Island
 powershell -ExecutionPolicy Bypass -File windows\installieren.ps1 *>&1 | Out-Null      # zweites Mal darf nichts verdoppeln
 $o = [IO.File]::ReadAllText($s) | ConvertFrom-Json; Copy-Item $s "$aus/settings.json"
 Ok 'Hook genau einmal, Rest erhalten' ($o.hooks.PermissionRequest.Count -eq 1 -and $o.hooks.PermissionRequest[0].hooks[0].command -eq $exe -and $o.hooks.PermissionRequest[0].hooks[0].args[0] -eq '--hook' -and $o.model -eq 'opus' -and $o.permissions.allow[0] -eq 'Bash(ls:*)' -and $o.hooks.Stop[0].hooks[0].command -eq 'größe')
+# Server-Windows hat Animationen aus, für den Test einschalten
+(Add-Type -PassThru -Name Spi -Namespace T -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d);')::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3) | Out-Null
 # Eigene Instanz mit vorgespielter Sitzung
 $w = "$env:TEMP\insel"; $d = "$w\debug"; New-Item -ItemType Directory -Force "$w\sessions", "$w\projects\p", $d | Out-Null
 $p = Start-Process $exe "--wurzel `"$w`" --debug `"$d`" --pipe probe" -PassThru; $sp = $PID
