@@ -146,9 +146,9 @@ static napi_value TropfenBild(napi_env e, napi_callback_info i)
 // ton(nr, wavDatei): lässt den Tondienst von macOS spielen. Spielt die App selbst, fragt macOS bei manchen Geräten nach dem Mikrofon.
 static napi_value Ton(napi_env e, napi_callback_info i)
 {
-    static uint32_t kennung[4]; static int (*erstelle)(id, uint32_t *); static void (*spiele)(uint32_t);
+    static uint32_t kennung[8]; static int (*erstelle)(id, uint32_t *); static void (*spiele)(uint32_t);
     size_t n = 2, l = 0; napi_value a[2]; double nr; char pfad[1024];
-    if (napi_get_cb_info(e, i, &n, a, NULL, NULL) || n < 2 || napi_get_value_double(e, a[0], &nr) || !(nr >= 0 && nr < 4) || napi_get_value_string_utf8(e, a[1], pfad, sizeof pfad, &l)) return wahr(e, false);
+    if (napi_get_cb_info(e, i, &n, a, NULL, NULL) || n < 2 || napi_get_value_double(e, a[0], &nr) || !(nr >= 0 && nr < 8) || napi_get_value_string_utf8(e, a[1], pfad, sizeof pfad, &l)) return wahr(e, false);
     if (!spiele) {
         void *b = dlopen("/System/Library/Frameworks/AudioToolbox.framework/AudioToolbox", 1);
         if (!b) return wahr(e, false);

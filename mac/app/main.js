@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, Tray, nativeImage, screen, ipcMain, powerMonitor, globalShortcut, shell, systemPreferences } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os');
-const { Beobachter } = require('./daten'), { Annahme, Eintrag } = require('./antwort'), { Umgebung, Autostart, programm } = require('./umgebung'), { spiele } = require('./ton');
+const { Beobachter } = require('./daten'), { Annahme, Eintrag } = require('./antwort'), { Umgebung, Autostart, programm } = require('./umgebung'), { spiele, KLAENGE } = require('./ton');
 const Wort = require('./wort'), { S } = Wort;
 const { Tagebuch, Limit, Neuheit, auftrag, dauer, aufgaben: mitZahl } = require('./extras'), { sammeln, fallen, alsZahlen, PILLE } = require('./tropfen');
 
@@ -10,7 +10,7 @@ const heim = os.homedir(), ordner = path.join(heim, '.claude-island');
 const claude = process.env.CLAUDE_CONFIG_DIR || path.join(heim, '.claude'), einstellungen = path.join(claude, 'settings.json');
 fs.mkdirSync(ordner, { recursive: true, mode: 0o700 }); try { fs.chmodSync(ordner, 0o700); } catch { }
 const configPfad = path.join(ordner, 'einstellungen.json'), logPfad = path.join(ordner, 'log.txt');
-let config = { ton: true, lage: .5, gefragt: 0, prisma: false, schnell: true, limit: true, kurz: true, tropfen: true, notch: false, sprache: null, rueckblick: true, updates: true, gemeldet: '', fokusBis: 0 }; try { config = { ...config, ...JSON.parse(fs.readFileSync(configPfad, 'utf8')) }; } catch { }
+let config = { ton: true, lage: .5, gefragt: 0, prisma: false, schnell: true, limit: true, kurz: true, tropfen: true, klang: 'tief', notch: false, sprache: null, rueckblick: true, updates: true, gemeldet: '', fokusBis: 0 }; try { config = { ...config, ...JSON.parse(fs.readFileSync(configPfad, 'utf8')) }; } catch { }
 if (!(config.lage >= 0 && config.lage <= 1)) config.lage = .5;
 const spracheWaehlen = () => { let l = 'en'; try { l = app.getPreferredSystemLanguages()[0] || l; } catch { } Wort.setze((config.sprache || l.slice(0, 2)) !== 'de'); };
 const speichere = () => { try { fs.writeFileSync(configPfad, JSON.stringify(config)); } catch { } };
@@ -58,7 +58,7 @@ function schablone(r) {
   return nativeImage.createFromBitmap(b, { width: n, height: n }).toPNG();
 }
 
-const ton = art => { try { notiz('TON ' + art + ' ' + spiele(art, ordner, modul)); } catch (e) { notiz('TON ' + e.message); } };
+const ton = art => { try { notiz('TON ' + art + ' ' + spiele(art, ordner, modul, config.klang)); } catch (e) { notiz('TON ' + e.message); } };
 
 // ---------- Texte ----------
 function kopf(a) {
@@ -158,7 +158,7 @@ function aktualisiere() {
 // ---------- Eigenes Menü ----------
 function menueBild() {
   if (menue.mehr) return {
-    mehr: true, tropfen: config.tropfen, ton: config.ton, hook: Eintrag.an(einstellungen), autostart: Autostart.an(), updates: eingerichtet() ? config.updates : null, nummer: app.getVersion()
+    mehr: true, tropfen: config.tropfen, klang: config.klang, ton: config.ton, hook: Eintrag.an(einstellungen), autostart: Autostart.an(), updates: eingerichtet() ? config.updates : null, nummer: app.getVersion()
   };
   const n = tagebuch.anzahl, rest = Math.ceil((config.fokusBis - Date.now()) / 6e4);
   return {
@@ -176,7 +176,7 @@ const TAT = {
   zu: () => { menue = null; drueber = false; seitWechsel = 0; }, mehr: () => { menue.mehr = true; }, zurueck: () => { menue.mehr = false; },
   liquid: () => waehle(false, false), prisma: () => waehle(true, false), notch: () => waehle(config.prisma, true),
   deutsch: () => { config.sprache = 'de'; spracheWaehlen(); }, english: () => { config.sprache = 'en'; spracheWaehlen(); },
-  tropfen: () => { config.tropfen = !config.tropfen; if (tropftLaut()) ton('start'); },
+  tropfen: () => { config.tropfen = !config.tropfen; if (tropftLaut()) ton('start'); }, ...Object.fromEntries(KLAENGE.map(k => ['klang-' + k, () => { config.klang = k; if (tropftLaut()) ton('start'); }])),
   schnell: () => { config.schnell = !config.schnell; kuerzeln(); }, limit: () => { config.limit = !config.limit; }, kurz: () => { config.kurz = !config.kurz; }, rueckblick: () => { config.rueckblick = !config.rueckblick; }, updates: () => { config.updates = !config.updates; },
   fokus: () => { config.fokusBis = fokus() ? 0 : Date.now() + 36e5; }, ton: () => { config.ton = !config.ton; if (config.ton) ton('fertig'); }, pause: () => { pause = !pause; },
   heute: () => { menue = null; zeigeTag(); }, update: aktualisiereApp, hook: () => schalteHook(!Eintrag.an(einstellungen)), autostart: () => schalteAutostart(!Autostart.an()),

@@ -104,6 +104,11 @@ namespace ClaudeIsland
     {
         const int R = 44100;
 
+        // Drei Fassungen. Tief ist Hell, alles um denselben Faktor tiefer
+        public static readonly string[] Namen = { "tief", "hell", "wasser" }; public static string Wahl = "tief";
+        static readonly double[] Leiter = { 1, 1.125, 1.25, 1.5, 1.6875 };      // Pentatonik, passt zu den Meldetönen
+        static double Ton(int i) { return Leiter[i % 5] * Math.Pow(2, i / 5); }
+
         // mm: Größe der Blase.  zug: wie weit der Ton hochzieht
         static void Plopp(double[][] a, Random z, double ab, double mm, double laut, double zug, double seite, double anlauf = 1.6)
         {
@@ -125,8 +130,38 @@ namespace ClaudeIsland
             for (int i = 0; i < zahl; i++) { double q = z.NextDouble(); if (abnehmend) q *= q; Plopp(a, z, von + (bis - von) * q, 1.3 + z.NextDouble() * z.NextDouble() * 3.4, laut * (.3 + .7 * z.NextDouble()) * (abnehmend ? 1 - .7 * q : 1), .08, z.NextDouble() * 1.8 - .9); }
         }
 
-        public static byte[] Wav(bool ende)
+        // Tropfen für Tief und Hell: singt klarer als eine echte Blase
+        static void Plitsch(double[][] a, double ab, double f, double laut, double kurz, double hub, double seite)
         {
+            int n0 = (int)(ab * R), n = (int)(7 / kurz * R); double l = Math.Sqrt(.5 - seite * .4), r = Math.Sqrt(.5 + seite * .4);
+            for (int i = 0; i < n && n0 + i < a[0].Length; i++)
+            {
+                double x = (double)i / R, p = 2 * Math.PI * f * (x + hub * (x + (Math.Exp(-x * 22) - 1) / 22)), v = laut * (1 - Math.Exp(-x * 700)) * Math.Exp(-x * kurz) * (Math.Sin(p) + .16 * Math.Sin(2 * p) * Math.Exp(-x * kurz));
+                a[0][n0 + i] += v * l; a[1][n0 + i] += v * r;
+            }
+        }
+
+        // „Bloop“: Der Ton sackt kurz ab und zieht dann rund nach oben, wie eine große Blase, die hochkommt. Weicher Anfang, kein Klatschen
+        static void Bloop(double[][] a, double ab, double f0, double hoch, double lang, double laut, double seite)
+        {
+            double l = Math.Sqrt(.5 - seite * .4), r = Math.Sqrt(.5 + seite * .4), p = 0; int n0 = (int)(ab * R), n = (int)(lang * 3.2 * R);
+            for (int i = 0; i < n && n0 + i < a[0].Length; i++)
+            {
+                double x = (double)i / R / lang, q = Math.Min(1, x), f = f0 * (1 + .55 * Math.Exp(-x * 9) + (hoch - 1) * q * q * (3 - 2 * q)); p += 2 * Math.PI * f / R;
+                double v = laut * (1 - Math.Exp(-x * x * 90)) * (x < .55 ? 1 : Math.Exp(-(x - .55) * (x - .55) * 5.5)) * (Math.Sin(p) + .22 * Math.Sin(2 * p) + .06 * Math.Sin(3 * p)); a[0][n0 + i] += v * l; a[1][n0 + i] += v * r;
+            }
+        }
+        // Der dicke Tropfen taucht ein: ein großer Bloop, zwei kleine hinterher, darunter leise strömendes Wasser
+        static void Eintauchen(double[][] a, Random z, double auf, double tief, double rauschen)
+        {
+            Bloop(a, auf - .02, tief, 2.7, .25, .95, 0); Bloop(a, auf + .27, tief * 1.7, 2.3, .15, .26, -.45); Bloop(a, auf + .45, tief * 2.3, 2.1, .11, .14, .5);
+            for (int c = 0; c < 2; c++) { double t1 = 0, t2 = 0, h = 0; for (int i = 0; i < R * 9 / 10; i++) { double x = (double)i / R, g = .03 + .05 * Math.Exp(-x * 5); t1 += (z.NextDouble() * 2 - 1 - t1) * g; t2 += (t1 - t2) * g; h += (t2 - h) * .04; a[c][(int)(auf * R) + i] += (t2 - h) * rauschen * (1 - Math.Exp(-x * 11)) * Math.Exp(-x * 5); } }
+        }
+
+        public static byte[] Wav(bool ende) { return Wav(ende, Wahl); }
+        public static byte[] Wav(bool ende, string wahl)
+        {
+            if (wahl != "wasser") return Klar(ende, wahl == "hell" ? 1 : .72);
             int n = (int)(R * (ende ? 2.95 : 3.1)); var a = new[] { new double[n], new double[n] }; var z = new Random(5);
             if (!ende)
             {
@@ -137,16 +172,47 @@ namespace ClaudeIsland
             else
             {
                 const double auf = .88; double t0 = 0; for (int i = (int)(.3 * R); i < (int)(auf * R); i++) { double f = ((double)i / R - .3) / (auf - .3); t0 += (z.NextDouble() * 2 - 1 - t0) * .035; double v = .22 * t0 * f * f; a[0][i] += v; a[1][i] += v; }      // Luftzug beim Fallen
-                // Der dicke Tropfen taucht weich ein: große Blasen, die ineinander übergehen und nach oben gluckern, kein Klatschen
-                Plopp(a, z, auf - .01, 24, .62, .30, 0, .35); Plopp(a, z, auf + .075, 17, .55, .32, -.25, .5); Plopp(a, z, auf + .17, 13, .40, .32, .3, .6); Plopp(a, z, auf + .275, 10, .27, .30, -.35, .8); Plopp(a, z, auf + .37, 8, .17, .28, .4, .8);
-                for (int c = 0; c < 2; c++) { double t1 = 0, t2 = 0, h = 0; for (int i = 0; i < R * 7 / 10; i++) { double x = (double)i / R, g = .035 + .05 * Math.Exp(-x * 6); t1 += (z.NextDouble() * 2 - 1 - t1) * g; t2 += (t1 - t2) * g; h += (t2 - h) * .04; a[c][(int)(auf * R) + i] += (t2 - h) * .55 * (1 - Math.Exp(-x * 14)) * Math.Exp(-x * 6); } }
-                Perlen(a, z, auf + .04, auf + .95, 80, .05, true);
-                for (int i = 0; i < 11; i++) { double q = i / 10.0; Tropf(a, z, auf + .20 + .98 * Math.Pow(q, .9) + z.NextDouble() * .05, 4.2 + z.NextDouble() * 4.5, (.30 - .17 * q) * (.65 + .35 * z.NextDouble()), z.NextDouble() * 1.7 - .85); }
+                Eintauchen(a, z, auf, 118, .5);
+                Perlen(a, z, auf + .12, auf + 1.0, 70, .05, true);
+                for (int i = 0; i < 11; i++) { double q = i / 10.0; Tropf(a, z, auf + .38 + .85 * Math.Pow(q, .9) + z.NextDouble() * .05, 4.2 + z.NextDouble() * 4.5, (.30 - .17 * q) * (.65 + .35 * z.NextDouble()), z.NextDouble() * 1.7 - .85); }
             }
-            Raum(a); double max = 1e-9; foreach (var c in a) foreach (var v in c) max = Math.Max(max, Math.Abs(v));
+            Raum(a); return Datei(a, .55, .4);
+        }
+
+        // Tief und Hell.  tiefe: Faktor auf alle Tonhöhen
+        static byte[] Klar(bool ende, double tiefe)
+        {
+            int n = (int)(R * (ende ? 2.95 : 2.6)); var a = new[] { new double[n], new double[n] }; var z = new Random(5);
+            if (!ende)
+            {
+                for (int i = 0; i < 18; i++) Plitsch(a, .82 + i * .045 + z.NextDouble() * .02, 329.63 * Ton(i * 11 / 17) * tiefe, .10 + .006 * i, 17 - i * .3, .5, (i % 2 == 0 ? -1 : 1) * (1 - i / 20.0));
+                Plitsch(a, 1.66, 164.81 * tiefe, .62, 7.5, .9, 0); Plitsch(a, 1.69, 659.26 * tiefe, .13, 5, .02, -.4); Plitsch(a, 1.72, 987.77 * tiefe, .10, 4.5, .02, .4);
+            }
+            else
+            {
+                double ph = 0; const double los = .26, auf = .88; for (int i = (int)(los * R); i < (int)(auf * R); i++) { double f = ((double)i / R - los) / (auf - los); ph += 2 * Math.PI * (820 - 600 * f * f) * tiefe / R; double v = .10 * Math.Sin(ph) * Math.Sin(Math.PI * Math.Pow(f, 1.6)); a[0][i] += v; a[1][i] += v; }
+                Eintauchen(a, z, auf, 138 * tiefe, .4); Perlen(a, z, auf + .12, auf + .95, 45, .035, true);
+                for (int i = 0; i < 16; i++) { double q = i / 15.0; Plitsch(a, auf + .38 + .87 * Math.Pow(q, .85) + z.NextDouble() * .035, 493.88 * Ton(z.Next(9)) * tiefe, (.15 - .10 * q) * (.6 + .4 * z.NextDouble()), 20, .5, z.NextDouble() * 1.8 - .9); }
+            }
+            Kammer(a); return Datei(a, .5, .25);
+        }
+
+        static byte[] Datei(double[][] a, double pegel, double aus)
+        {
+            int n = a[0].Length; double max = 1e-9; foreach (var c in a) foreach (var v in c) max = Math.Max(max, Math.Abs(v));
             var ms = new System.IO.MemoryStream(); var w = new System.IO.BinaryWriter(ms); var e = System.Text.Encoding.ASCII; w.Write(e.GetBytes("RIFF")); w.Write(36 + n * 4); w.Write(e.GetBytes("WAVEfmt ")); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(R); w.Write(R * 4); w.Write((short)4); w.Write((short)16); w.Write(e.GetBytes("data")); w.Write(n * 4);
-            for (int i = 0; i < n; i++) for (int c = 0; c < 2; c++) w.Write((short)(a[c][i] / max * .55 * Math.Min(1, (n - i) / (R * .4)) * 32767));
+            for (int i = 0; i < n; i++) for (int c = 0; c < 2; c++) w.Write((short)(a[c][i] / max * pegel * Math.Min(1, (n - i) / (R * aus)) * 32767));
             return ms.ToArray();
+        }
+
+        // Ein kleiner, heller Raum für Tief und Hell
+        static void Kammer(double[][] a)
+        {
+            int[] weg = { 1309, 1637, 1811, 1931 }; for (int c = 0; c < 2; c++)
+            {
+                var nass = new double[a[c].Length]; foreach (int d0 in weg) { int d = d0 + c * 37; var k = new double[d]; double t = 0; for (int i = 0, j = 0; i < nass.Length; i++) { double v = k[j]; t += (v - t) * .55; k[j] = a[c][i] + t * .74; nass[i] += v; if (++j == d) j = 0; } }
+                for (int i = 0; i < nass.Length; i++) a[c][i] += nass[i] * .07;
+            }
         }
 
         // Hall eines kleinen gekachelten Raums, gut eine Sekunde lang

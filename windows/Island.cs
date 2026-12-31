@@ -252,7 +252,7 @@ namespace ClaudeIsland
                 meldung = m; meldungBis = jetzt.AddSeconds(m.Dauer);
             }
             Modus ziel = eingabeAuf ? Modus.Eingabe : menueAuf ? Modus.Menue : meldung != null ? Modus.Meldung : aufgaben.Count == 0 ? Modus.Weg : offen ? Modus.Liste : Vollbild() ? Modus.Weg : Modus.Kompakt;
-            string sig = ziel + "#" + string.Join(",", annahme.Alle().Select(f => f.Nr.ToString()).ToArray()) + "#" + (ziel == Modus.Eingabe ? "" : ziel == Modus.Menue ? "" + Stil + ton + pause + schnellAn + limitAn + kurzAn + tagAn + menueMehr + updatesAn + (projekt != null && projekt.An) + klangAn + Wort.Englisch + neuheit.Neu + updateLaeuft + kuerzelBelegt + Fokusrest() : ziel == Modus.Meldung ? meldung.Kopf + meldung.Text : ziel == Modus.Weg ? "" + Leerlauf : string.Join("\n", aufgaben.Select(a => a.Signatur()).ToArray()));
+            string sig = ziel + "#" + string.Join(",", annahme.Alle().Select(f => f.Nr.ToString()).ToArray()) + "#" + (ziel == Modus.Eingabe ? "" : ziel == Modus.Menue ? "" + Stil + ton + pause + schnellAn + limitAn + kurzAn + tagAn + menueMehr + updatesAn + (projekt != null && projekt.An) + klangAn + Tropfenklang.Wahl + Wort.Englisch + neuheit.Neu + updateLaeuft + kuerzelBelegt + Fokusrest() : ziel == Modus.Meldung ? meldung.Kopf + meldung.Text : ziel == Modus.Weg ? "" + Leerlauf : string.Join("\n", aufgaben.Select(a => a.Signatur()).ToArray()));
             if (sig == signatur) return;
             bool wechsel = ziel != modus; signatur = sig; gezeigtSeit = jetzt; modus = ziel;
             Zeige(wechsel);
@@ -415,6 +415,7 @@ namespace ClaudeIsland
             var weg = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(35) }; weg.Tick += (s, e) => { weg.Stop(); modus = Modus.Weg; Verstecke(); }; weg.Start();
         }
         bool Tropft { get { return ton && klangAn && !Fokus; } }
+        static void Klangprobe() { string wahl = Tropfenklang.Wahl; ThreadPool.QueueUserWorkItem(_ => { try { using (var p = new SoundPlayer(new MemoryStream(Tropfenklang.Wav(false, wahl)))) p.PlaySync(); } catch { } }); }
         bool Tropfe() { try { if (tropfen == null) tropfen = new Tropfen(); tropft = true; return true; } catch (Exception ex) { Notiz("TROPFEN " + ex.Message); tropfen = null; return false; } }
 
         // ---------- Effekte ----------
@@ -826,7 +827,18 @@ namespace ClaudeIsland
                 k.BorderThickness = new Thickness(1.6); k.BorderBrush = B(en == Wort.Englisch ? Blau : Colors.Transparent); Grid.SetColumn(k, en ? 2 : 0); sprache.Children.Add(k);
             }
             s.Children.Add(sprache);
-            s.Children.Add(Schalter(Wort.S("Tropfen-Sound", "Droplet sound"), ton ? Wort.S("Beim Starten und Beenden der Island", "When the Island starts and quits") : Wort.S("Gerade still, weil der Ton aus ist", "Silent right now because sound is off"), klangAn, () => { klangAn = !klangAn; if (Tropft) ThreadPool.QueueUserWorkItem(_ => { try { using (var p = new SoundPlayer(new MemoryStream(Tropfenklang.Wav(false)))) p.PlaySync(); } catch { } }); }));
+            s.Children.Add(Schalter(Wort.S("Tropfen-Sound", "Droplet sound"), ton ? Wort.S("Beim Starten und Beenden der Island", "When the Island starts and quits") : Wort.S("Gerade still, weil der Ton aus ist", "Silent right now because sound is off"), klangAn, () => { klangAn = !klangAn; if (Tropft) Klangprobe(); }));
+            if (klangAn)
+            {
+                var klaenge = new Grid { Margin = new Thickness(0, 2, 0, 5) }; for (int i = 0; i < 5; i++) klaenge.ColumnDefinitions.Add(new ColumnDefinition { Width = i % 2 == 1 ? new GridLength(8) : new GridLength(1, GridUnitType.Star) });
+                var worte = new[] { Wort.S("Tief", "Deep"), Wort.S("Hell", "Bright"), Wort.S("Wasser", "Water") };
+                for (int i = 0; i < 3; i++)
+                {
+                    string name = Tropfenklang.Namen[i]; var k = Knopf(T(worte[i], 12.5, Schrift, true, 0, 1), innen, new Thickness(0), () => { Tropfenklang.Wahl = name; SpeichereConfig(); Aktualisiere(); if (Tropft) Klangprobe(); }); ((TextBlock)k.Child).HorizontalAlignment = HorizontalAlignment.Center;
+                    k.BorderThickness = new Thickness(1.6); k.BorderBrush = B(name == Tropfenklang.Wahl ? Blau : Colors.Transparent); Grid.SetColumn(k, i * 2); klaenge.Children.Add(k);
+                }
+                s.Children.Add(klaenge);
+            }
             if (projekt != null) s.Children.Add(Schalter(Wort.S("Projekt-Meldungen", "Project messages"), Wort.S("Neues aus Claude-Projekten in der Cloud zeigen", "Show news from Claude projects in the cloud"), projekt.An, () => projekt.An = !projekt.An));
             if (Neuheit.Eingerichtet) s.Children.Add(Schalter(Wort.S("Nach Updates sehen", "Check for updates"), Wort.S("Einmal am Tag, du entscheidest per Klick. Jetzt: ", "Once a day, you decide with a click. Now: ") + Neuheit.Nummer, updatesAn, () => updatesAn = !updatesAn));
             s.Children.Add(Knopf(T(Wort.S("Fertiges ausblenden", "Clear finished tasks"), 12.5, Schrift, true, 0, 1), innen, abstand, () => { Abhaken(null); Menue(false); }));
@@ -1147,12 +1159,12 @@ namespace ClaudeIsland
         void LadeConfig()
         {
             try { var o = J.Parse(File.ReadAllText(configPfad)); if (o == null) return; if (o.ContainsKey("ton")) ton = J.True(o, "ton"); if (o.ContainsKey("prisma")) prismaGewaehlt = J.True(o, "prisma"); kerbeGewaehlt = J.True(o, "notch");
-                if (o.ContainsKey("schnell")) schnellAn = J.True(o, "schnell"); if (o.ContainsKey("limit")) limitAn = J.True(o, "limit"); if (o.ContainsKey("kurz")) kurzAn = J.True(o, "kurz"); if (o.ContainsKey("rueckblick")) tagAn = J.True(o, "rueckblick"); if (o.ContainsKey("updates")) updatesAn = J.True(o, "updates"); if (o.ContainsKey("tropfen")) klangAn = J.True(o, "tropfen"); string wahl = J.Str(o, "sprache"); if (wahl == "de" || wahl == "en") Wort.Wahl = wahl; neuheit.Gemeldet = J.Str(o, "gemeldet") ?? ""; long f = J.Num(o, "fokusBis"); if (f > 0) fokusBis = Beobachter.Epoche.AddMilliseconds(f);
+                if (o.ContainsKey("schnell")) schnellAn = J.True(o, "schnell"); if (o.ContainsKey("limit")) limitAn = J.True(o, "limit"); if (o.ContainsKey("kurz")) kurzAn = J.True(o, "kurz"); if (o.ContainsKey("rueckblick")) tagAn = J.True(o, "rueckblick"); if (o.ContainsKey("updates")) updatesAn = J.True(o, "updates"); if (o.ContainsKey("tropfen")) klangAn = J.True(o, "tropfen"); string klang = J.Str(o, "klang"); if (Tropfenklang.Namen.Contains(klang)) Tropfenklang.Wahl = klang; string wahl = J.Str(o, "sprache"); if (wahl == "de" || wahl == "en") Wort.Wahl = wahl; neuheit.Gemeldet = J.Str(o, "gemeldet") ?? ""; long f = J.Num(o, "fokusBis"); if (f > 0) fokusBis = Beobachter.Epoche.AddMilliseconds(f);
                  if (projekt != null && o.ContainsKey("projekte")) projekt.An = J.True(o, "projekte"); if (o.ContainsKey("lage")) lage = Math.Max(0, Math.Min(1, Convert.ToDouble(o["lage"]))); } catch { }
         }
         void SpeichereConfig()
         {
-            try { File.WriteAllText(configPfad, "{\"ton\":" + (ton ? "true" : "false") + ",\"prisma\":" + (prismaGewaehlt ? "true" : "false") + ",\"notch\":" + (kerbeGewaehlt ? "true" : "false") + string.Concat(new[] { "schnell", "limit", "kurz", "rueckblick", "updates", "tropfen" }.Zip(new[] { schnellAn, limitAn, kurzAn, tagAn, updatesAn, klangAn }, (n, an) => ",\"" + n + "\":" + (an ? "true" : "false")).ToArray()) + (Wort.Wahl == null ? "" : ",\"sprache\":\"" + Wort.Wahl + "\"") + (neuheit.Gemeldet == "" ? "" : ",\"gemeldet\":\"" + neuheit.Gemeldet + "\"") + (Fokus ? ",\"fokusBis\":" + (long)(fokusBis - Beobachter.Epoche).TotalMilliseconds : "") + (projekt == null ? "" : ",\"projekte\":" + (projekt.An ? "true" : "false")) + ",\"lage\":" + lage.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "}"); } catch { }
+            try { File.WriteAllText(configPfad, "{\"ton\":" + (ton ? "true" : "false") + ",\"prisma\":" + (prismaGewaehlt ? "true" : "false") + ",\"notch\":" + (kerbeGewaehlt ? "true" : "false") + string.Concat(new[] { "schnell", "limit", "kurz", "rueckblick", "updates", "tropfen" }.Zip(new[] { schnellAn, limitAn, kurzAn, tagAn, updatesAn, klangAn }, (n, an) => ",\"" + n + "\":" + (an ? "true" : "false")).ToArray()) + ",\"klang\":\"" + Tropfenklang.Wahl + "\"" + (Wort.Wahl == null ? "" : ",\"sprache\":\"" + Wort.Wahl + "\"") + (neuheit.Gemeldet == "" ? "" : ",\"gemeldet\":\"" + neuheit.Gemeldet + "\"") + (Fokus ? ",\"fokusBis\":" + (long)(fokusBis - Beobachter.Epoche).TotalMilliseconds : "") + (projekt == null ? "" : ",\"projekte\":" + (projekt.An ? "true" : "false")) + ",\"lage\":" + lage.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "}"); } catch { }
         }
 
         // ---------- Nur für Tests ----------

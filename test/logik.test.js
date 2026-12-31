@@ -79,8 +79,8 @@ test('Zusätze: Limit, Tagesrückblick, Kurzfassung, Link, Version', () => {
 });
 
 test('Tropfen: Bewegung und Klang', () => {
-  const { sammeln, fallen, alsZahlen, STARTDAUER } = require('../mac/app/tropfen'), { tropfenWav } = require('../mac/app/ton');
+  const { sammeln, fallen, alsZahlen, STARTDAUER } = require('../mac/app/tropfen'), { tropfenWav, KLAENGE } = require('../mac/app/ton');
   for (const lauf of [t => sammeln(t, 700, 25), t => fallen(t, 700, 25, 200, 34, 17, 900)]) { let t = 0, l; for (; (l = lauf(t)); t += .02) { assert(l.length <= 32 && t < 4); for (const b of l) for (const k in b) assert(Number.isFinite(b[k])); assert.equal(alsZahlen(l, 900).length, l.length * 40); } }
   const e = sammeln(STARTDAUER, 700, 25); assert.equal(e.length, 1); assert(Math.abs(e[0].b - 200) < 1 && Math.abs(e[0].h - 34) < 1);
-  for (const ende of [false, true]) { const b = tropfenWav(ende); let max = 0; for (let i = 44; i < b.length; i += 2) max = Math.max(max, Math.abs(b.readInt16LE(i))); assert.equal(b.readUInt32LE(40), b.length - 44); assert(max > 5000 && max < 32000); }
+  for (const klang of KLAENGE) for (const ende of [false, true]) { const b = tropfenWav(ende, klang); let max = 0; for (let i = 44; i < b.length; i += 2) max = Math.max(max, Math.abs(b.readInt16LE(i))); assert.equal(b.readUInt32LE(40), b.length - 44); assert(max > 5000 && max < 32000); }
 });

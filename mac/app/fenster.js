@@ -116,6 +116,7 @@ function menue(m) {
     el('titelzeile', null, klick(el('rund', null, strich('M7 1 L3 5 L7 9')), tat('zurueck')), el('t fett', S('Mehr', 'More'))),
     el('wahl', null, taste('Deutsch', 'deutsch', stand.en ? '' : 'an'), taste('English', 'english', stand.en ? 'an' : '')),
     schalter(['tropfen', S('Tropfen-Sound', 'Droplet sound'), m.ton ? S('Beim Starten und Beenden der Island', 'When the Island starts and quits') : S('Gerade still, weil der Ton aus ist', 'Silent right now because sound is off'), m.tropfen]),
+    m.tropfen && el('wahl', null, ...[['tief', S('Tief', 'Deep')], ['hell', S('Hell', 'Bright')], ['wasser', S('Wasser', 'Water')]].map(([k, name]) => taste(name, 'klang-' + k, m.klang === k ? 'an' : ''))),
     schalter(['hook', S('Antworten per Knopf', 'Answer by button'), S('Claudes Rückfragen direkt in der Island beantworten', 'Answer Claude\'s questions right in the Island'), m.hook]),
     schalter(['autostart', S('Beim Anmelden starten', 'Start at login'), S('Nach jedem Neustart von selbst da', 'There after every restart'), m.autostart]),
     m.updates !== null && schalter(['updates', S('Nach Updates sehen', 'Check for updates'), S('Einmal am Tag, du entscheidest per Klick. Jetzt: ', 'Once a day, you decide with a click. Now: ') + m.nummer, m.updates]),
