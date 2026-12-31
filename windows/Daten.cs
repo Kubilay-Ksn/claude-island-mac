@@ -21,7 +21,7 @@ namespace ClaudeIsland
     // Unveränderliche Momentaufnahme für die Anzeige
     public class Aufgabe
     {
-        public string Id, HostId, Titel, Detail, WarteArt;
+        public string Id, HostId, Titel, Detail, WarteArt, Kurz;
         public Zustand Zustand;
         public DateTime Beginn, Ende;
         public List<Schritt> Schritte = new List<Schritt>();
@@ -322,7 +322,7 @@ namespace ClaudeIsland
             return t.Length <= max ? t : t.Substring(0, max - 1).TrimEnd() + "…";
         }
 
-        static string OhneMarkdown(string t)
+        public static string OhneMarkdown(string t)
         {
             t = Regex.Replace(t, "```.*?(```|$)", " ", RegexOptions.Singleline);
             t = Regex.Replace(t, @"!?\[([^\]]*)\]\([^)]*\)", "$1");
@@ -425,7 +425,7 @@ namespace ClaudeIsland
             {
                 foreach (var x in J.Liste(File.ReadAllText(merk, Encoding.UTF8)) ?? new object[0])
                 {
-                    var a = new Aufgabe { Id = J.Str(x, "id"), HostId = J.Str(x, "chat"), Titel = J.Str(x, "titel"), Detail = J.Str(x, "detail"), HatFrage = J.True(x, "frage"), Zustand = J.True(x, "fehler") ? Zustand.Fehler : Zustand.Fertig, Beginn = Epoche.AddMilliseconds(J.Num(x, "beginn")), Ende = Epoche.AddMilliseconds(J.Num(x, "ende")), Ungelesen = true };
+                    var a = new Aufgabe { Id = J.Str(x, "id"), HostId = J.Str(x, "chat"), Titel = J.Str(x, "titel"), Detail = J.Str(x, "detail"), Kurz = J.Str(x, "kurz"), HatFrage = J.True(x, "frage"), Zustand = J.True(x, "fehler") ? Zustand.Fehler : Zustand.Fertig, Beginn = Epoche.AddMilliseconds(J.Num(x, "beginn")), Ende = Epoche.AddMilliseconds(J.Num(x, "ende")), Ungelesen = true };
                     if (a.Id != null && (DateTime.UtcNow - a.Ende).TotalDays < 3) ungelesen[a.Id] = a;
                 }
             }
@@ -437,7 +437,7 @@ namespace ClaudeIsland
         // Übersteht so auch einen Neustart der Island
         void Merke()
         {
-            string t = new JavaScriptSerializer().Serialize(ungelesen.Values.Select(a => new Dictionary<string, object> { { "id", a.Id }, { "chat", a.HostId }, { "titel", a.Titel }, { "detail", a.Detail }, { "frage", a.HatFrage }, { "fehler", a.Zustand == Zustand.Fehler },
+            string t = new JavaScriptSerializer().Serialize(ungelesen.Values.Select(a => new Dictionary<string, object> { { "id", a.Id }, { "chat", a.HostId }, { "titel", a.Titel }, { "detail", a.Detail }, { "kurz", a.Kurz }, { "frage", a.HatFrage }, { "fehler", a.Zustand == Zustand.Fehler },
                 { "beginn", (long)(a.Beginn - Epoche).TotalMilliseconds }, { "ende", (long)(a.Ende - Epoche).TotalMilliseconds } }).ToArray());
             if (t == gemerkt) return; gemerkt = t;
             try { File.WriteAllText(merkDatei, t, new UTF8Encoding(false)); } catch { }
@@ -536,7 +536,7 @@ namespace ClaudeIsland
                 a.Detail = o == null ? "Öffne die Sitzung, um weiterzumachen." : Sprache.Kurz(o[1], 170);
             }
             else if (z == Zustand.Arbeitet) a.Detail = Sprache.Kurz(v.Aktion, 110) ?? "Denkt nach";
-            else { a.Detail = Sprache.Fazit(v.LetzterText, out a.HatFrage); }
+            else { a.Detail = Sprache.Fazit(v.LetzterText, out a.HatFrage); if (z == Zustand.Fertig) a.Kurz = Fassung.Zwei(v.LetzterText); }
             if (z == Zustand.Fertig && !a.HatFrage && a.Schritte.Count > 0)
                 a.Schritte = a.Schritte.Select(x => new Schritt { Text = x.Text, Status = x.Status == "in_progress" ? "completed" : x.Status }).ToList();
             return a;

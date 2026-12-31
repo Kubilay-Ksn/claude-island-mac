@@ -21,7 +21,7 @@ using SD = System.Drawing;
 
 namespace ClaudeIsland
 {
-    enum Modus { Weg, Kompakt, Liste, Meldung, Menue }
+    enum Modus { Weg, Kompakt, Liste, Meldung, Menue, Eingabe }
 
     class Meldung { public Aufgabe A; public string Kopf, Text; public Color Farbe; public string Zeichen; public double Dauer; }
 
@@ -57,15 +57,20 @@ namespace ClaudeIsland
         readonly Annahme annahme; readonly ProjektBeobachter projekt; readonly HashSet<string> lokaleTitel = new HashSet<string>(StringComparer.OrdinalIgnoreCase); readonly Dictionary<string, DateTime> beantwortet = new Dictionary<string, DateTime>(); DateTime gezeigtSeit;
         Meldung gezeigt; readonly DispatcherTimer mausTakt;
         readonly Prisma prisma; bool prismaGewaehlt, menueAuf; DateTime menueBis; WF.ToolStripMenuItem tonPunkt, pausePunkt;
+        // Zusätze, siehe Extras.cs
+        bool schnellAn = true, limitAn = true, kurzAn = true, tagAn = true, eingabeAuf, kuerzelBelegt; DateTime fokusBis; readonly Tagebuch tagebuch; readonly Limit limit; TextBox eingabe; IntPtr vorherVorne;
+        bool Fokus { get { return DateTime.UtcNow < fokusBis; } }
         bool Prismatisch { get { return prismaGewaehlt && prisma != null && !prisma.Kaputt; } }
 
         static Color C(string s) { return (Color)ColorConverter.ConvertFromString(s); }
         static Brush B(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
-        public Insel(string wurzel, bool alle, string debugOrdner, string config, string hermes, string ksknPfad, string appOrdner, string pipe, string absender)
+        public Insel(string wurzel, bool alle, string debugOrdner, string config, string hermes, string ksknPfad, string appOrdner, string pipe, string absender, string limitDatei)
         {
             beobachter = new Beobachter(wurzel, alle, appOrdner, System.IO.Path.Combine(System.IO.Path.GetDirectoryName(config), "ungelesen.json"), ChatImBlick); ksknOrdner = ksknPfad; if (hermes != null) kskn = new KsknBeobachter(hermes, ksknPfad); debug = debugOrdner; configPfad = config;
             if (absender != null) projekt = new ProjektBeobachter(absender, ChatImBlick);
+            tagebuch = new Tagebuch(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(config), "heute.json"));
+            limit = new Limit(limitDatei);
             LadeConfig();
             Title = "Claude Island"; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
             ShowInTaskbar = false; ShowActivated = false; Topmost = true; ResizeMode = ResizeMode.NoResize; Focusable = false;
@@ -100,6 +105,7 @@ namespace ClaudeIsland
             try { glas = new Glas(); new WindowInteropHelper(this).Owner = glas.Handle; } catch (Exception ex) { Notiz("GLAS " + ex); }      // das Glas liegt immer direkt hinter der Pille
             try { prisma = new Prisma(glas == null ? IntPtr.Zero : glas.Handle); new WindowInteropHelper(this).Owner = prisma.Handle; } catch (Exception ex) { Notiz("PRISMA " + ex); }
             new WindowInteropHelper(this).EnsureHandle(); if (prisma != null) prisma.Gewechselt = () => Dispatcher.BeginInvoke(new Action(PrismaGewechselt)); Glaswahl(prismaGewaehlt); GlasPruefen();
+            HwndSource.FromHwnd(hwnd).AddHook(Kuerzel); if (debugOrdner == null) Kuerzeln();
 
             takt = new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Normal, (s, e) => Takt(), Dispatcher);
             takt.Start();
@@ -124,6 +130,8 @@ namespace ClaudeIsland
                     Dispatcher.BeginInvoke(new Action(() => { liest = false; if (fehler != null) Notiz(fehler); else Neu(neu); }));
                 });
             }
+            if (limitAn && zaehler % 25 == 0) ThreadPool.QueueUserWorkItem(_ => { bool neu; lock (limit) neu = limit.Lies(); if (neu) Dispatcher.BeginInvoke(new Action(() => { signatur += "!"; Aktualisiere(); })); });
+            if (zaehler % 75 == 0) Rueckblick();
             Aktualisiere();
             if (++zaehler % 3 == 0) foreach (var a in sekunden.ToArray()) a();
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "netz"))) { Stromwechsel(); File.Delete(System.IO.Path.Combine(debug, "netz")); }
@@ -133,7 +141,11 @@ namespace ClaudeIsland
                 string w = File.ReadAllText(probe).Trim(); var f = annahme.Alle().FirstOrDefault(); var an = f == null ? null : aufgaben.FirstOrDefault(x => x.Id == f.Sitzung); int nr;
                 if (an != null) { File.Delete(probe); if (int.TryParse(w, out nr)) Antworte(an, f, true, f.Optionen[nr - 1].Text); else Antworte(an, f, false, null); }
             }
+            if (debug != null && File.Exists(System.IO.Path.Combine(debug, "schnell"))) { File.Delete(System.IO.Path.Combine(debug, "schnell")); Eingabe(true); eingabe.Text = "Räum den Download-Ordner auf & sag, was weg kann"; }
+            if (debug != null && File.Exists(System.IO.Path.Combine(debug, "enter"))) { File.Delete(System.IO.Path.Combine(debug, "enter")); Abschicken(); }
+            if (debug != null && File.Exists(System.IO.Path.Combine(debug, "heute"))) { File.Delete(System.IO.Path.Combine(debug, "heute")); menueAuf = false; TagZeigen(); }
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "menue"))) { File.Delete(System.IO.Path.Combine(debug, "menue")); Menue(true); }
+            if (debug != null && zaehler % 15 == 0 && limit.Knapp != null) Notiz("LIMIT " + limit.Knapp.Prozent + " | " + limit.Text);
             if (debug != null && prisma != null && zaehler % 15 == 0) Notiz("PRISMA an " + Prismatisch + ", Runden " + prisma.Runden + ", gezeichnet " + prisma.Bilder + ", je Bild " + (prisma.Rechenzeit / Math.Max(1, prisma.Bilder)).ToString("0.0") + " ms, Fehler " + prisma.Fehler);
             if (debug != null && zaehler % 15 == 0) { Notiz("LAST Glas " + glasGeht + ", hell " + Hell + ", Fensterhöhe " + Height + ", CPU " + (int)Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds); }
             if (zaehler % 9 == 0 && IsVisible) SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x0013);   // oben bleiben, ohne Fokus
@@ -144,6 +156,7 @@ namespace ClaudeIsland
             foreach (var a in neu)
             {
                 DateTime am; if (beantwortet.TryGetValue(a.Id, out am)) { if ((DateTime.UtcNow - am).TotalSeconds > 3) beantwortet.Remove(a.Id); else if (a.Zustand == Zustand.Wartet) Beantwortet(a); }
+                if (tagAn && a.Einmalig && !a.Projekt && a.Zustand == Zustand.Fertig) tagebuch.Merke(a.Titel, a.Beginn, a.Ende);
                 Zustand alt; bool kannte = vorher.TryGetValue(a.Id, out alt);
                 if (a.Einmalig || a.Zustand == Zustand.Wartet && (!kannte || alt != Zustand.Wartet)) Melde(a, Vorne(a));
             }
@@ -203,10 +216,10 @@ namespace ClaudeIsland
         void Melde(Aufgabe a, bool vorne)
         {
             Notiz("MELDUNG " + a.Zustand + " | " + a.Titel + " | " + a.Detail + (vorne ? " | still, Claude ist vorne" : ""));
-            if (pause || vorne) return;
+            if (pause || vorne || Fokus && a.Zustand != Zustand.Wartet) return;
             var f = a.Projekt ? Blau : Farbe(a.Zustand);
             schlange.Enqueue(new Meldung { A = a, Kopf = Kopf(a), Text = a.Detail, Farbe = f, Zeichen = a.Projekt ? "" : Zeichen(a.Zustand), Dauer = a.Zustand == Zustand.Fertig ? 7 : 10 });
-            if (ton) Klang.Spiele(a.Zustand != Zustand.Fertig);
+            if (ton && !Fokus) Klang.Spiele(a.Zustand != Zustand.Fertig);
         }
 
         public void Hinweis(string kopf, string text) { schlange.Enqueue(new Meldung { Kopf = kopf, Text = text, Farbe = Blau, Zeichen = "", Dauer = 6 }); }
@@ -223,14 +236,14 @@ namespace ClaudeIsland
             // Das Menü schließt sich, wenn die Maus eine Weile weg ist. Meldungen warten so lange.
             if (menueAuf && drueber) menueBis = jetzt.AddSeconds(1.5);
             if (menueAuf && jetzt > menueBis) menueAuf = false;
-            while (meldung == null && !menueAuf && schlange.Count > 0)
+            while (meldung == null && !menueAuf && !eingabeAuf && schlange.Count > 0)
             {
                 var m = schlange.Dequeue();
                 if (Ueberholt(m)) continue;
                 meldung = m; meldungBis = jetzt.AddSeconds(m.Dauer);
             }
-            Modus ziel = menueAuf ? Modus.Menue : meldung != null ? Modus.Meldung : aufgaben.Count == 0 ? Modus.Weg : offen ? Modus.Liste : Vollbild() ? Modus.Weg : Modus.Kompakt;
-            string sig = ziel + "#" + string.Join(",", annahme.Alle().Select(f => f.Nr.ToString()).ToArray()) + "#" + (ziel == Modus.Menue ? "" + prismaGewaehlt + ton + pause : ziel == Modus.Meldung ? meldung.Kopf + meldung.Text : ziel == Modus.Weg ? "" : string.Join("\n", aufgaben.Select(a => a.Signatur()).ToArray()));
+            Modus ziel = eingabeAuf ? Modus.Eingabe : menueAuf ? Modus.Menue : meldung != null ? Modus.Meldung : aufgaben.Count == 0 ? Modus.Weg : offen ? Modus.Liste : Vollbild() ? Modus.Weg : Modus.Kompakt;
+            string sig = ziel + "#" + string.Join(",", annahme.Alle().Select(f => f.Nr.ToString()).ToArray()) + "#" + (ziel == Modus.Eingabe ? "" : ziel == Modus.Menue ? "" + prismaGewaehlt + ton + pause + schnellAn + limitAn + kurzAn + tagAn + kuerzelBelegt + Fokusrest() : ziel == Modus.Meldung ? meldung.Kopf + meldung.Text : ziel == Modus.Weg ? "" : string.Join("\n", aufgaben.Select(a => a.Signatur()).ToArray()));
             if (sig == signatur) return;
             bool wechsel = ziel != modus; signatur = sig; gezeigtSeit = jetzt; modus = ziel;
             Zeige(wechsel);
@@ -242,7 +255,7 @@ namespace ClaudeIsland
             bool neu = modus == Modus.Meldung && meldung != gezeigt; gezeigt = modus == Modus.Meldung ? meldung : null; wechsel |= neu;
             if (modus == Modus.Weg) { LichtAus(); Ziel(34, 34, 17, -46, 0, .95); Bildschirmfoto(); return; }
             if (!IsVisible) { Hell = Heller(300, 34); b.Setze(34); h.Setze(34); r.Setze(17); y.Setze(-34); deckung = 0; halter.Children.Clear(); }
-            FrameworkElement inhalt = modus == Modus.Kompakt ? Kompakt() : modus == Modus.Menue ? MenueBild() : modus == Modus.Liste ? Liste() : MeldungsBild(meldung, neu);
+            FrameworkElement inhalt = modus == Modus.Kompakt ? Kompakt() : modus == Modus.Eingabe ? EingabeBild() : modus == Modus.Menue ? MenueBild() : modus == Modus.Liste ? Liste() : MeldungsBild(meldung, neu);
             inhalt.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double w = Math.Ceiling(inhalt.DesiredSize.Width), hh = Math.Ceiling(inhalt.DesiredSize.Height);
             inhalt.Width = w; inhalt.Height = hh; inhalt.HorizontalAlignment = HorizontalAlignment.Center; inhalt.VerticalAlignment = VerticalAlignment.Top;
@@ -617,6 +630,7 @@ namespace ClaudeIsland
                 var mehr = new Border { Background = B(gruen ? Color.FromArgb(110, Gruen.R, Gruen.G, Gruen.B) : Leise), CornerRadius = new CornerRadius(8), Padding = new Thickness(6, 0, 6, 1), Height = 17, Margin = new Thickness(9, 0, -4, 0), VerticalAlignment = VerticalAlignment.Center, Child = T("+" + (aufgaben.Count - 1), 11, Schrift, true, 0, 1) };
                 z.Children.Add(mehr);
             }
+            var voll = limitAn ? Limitring(15) : null; if (voll != null) { voll.Margin = new Thickness(10, 0, -3, 0); z.Children.Add(voll); }
             return new Grid { Height = 32, Children = { z } };
         }
 
@@ -627,6 +641,11 @@ namespace ClaudeIsland
             int n = 0;
             foreach (var a in aufgaben.Take(5)) s.Children.Add(Zeile(a, n++ == 0 || a.Schritte.Count > 0 && aufgaben.Count <= 2));
             if (aufgaben.Count > 5) { var t = T("und " + (aufgaben.Count - 5) + " weitere", 12, Grau, false, 0, 1); t.Margin = new Thickness(50, 2, 0, 8); s.Children.Add(t); }
+            var ring = limitAn ? Limitring(15) : null;
+            if (ring != null)
+            {
+                var l = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(17, 4, 12, 7) }; var t = T("Limit " + limit.Text, 11.5, Grau, false, 340, 1); t.Margin = new Thickness(17, 0, 0, 1); l.Children.Add(ring); l.Children.Add(t); s.Children.Add(l);
+            }
             return new Grid { Children = { s } };
         }
 
@@ -643,7 +662,7 @@ namespace ClaudeIsland
             if (a.Zustand == Zustand.Fertig && a.Hintergrund > 0) unten = "Fertig, im Hintergrund läuft noch etwas";
             var u = T(unten, 12, laeuft ? Grau : TextFarbe(a), !laeuft, 0, 1); u.HorizontalAlignment = HorizontalAlignment.Left; u.Margin = new Thickness(0, 1, 0, 0); m.Children.Add(u);
             var antwort = Antworten(a); if (antwort != null) { antwort.Margin = new Thickness(0, 5, -52, 2); m.Children.Add(antwort); }
-            else if (!laeuft && !string.IsNullOrEmpty(a.Detail)) { var d = T(a.Detail, 12, Grau, false, 0, 2); d.HorizontalAlignment = HorizontalAlignment.Left; m.Children.Add(d); }
+            else if (!laeuft && !string.IsNullOrEmpty(a.Detail)) { bool zwei = kurzAn && a.Zustand == Zustand.Fertig && !string.IsNullOrEmpty(a.Kurz); var d = T(zwei ? a.Kurz : a.Detail, 12, Grau, false, 0, zwei ? 6 : 2); d.HorizontalAlignment = HorizontalAlignment.Left; m.Children.Add(d); }
             var uhr = Uhr(a, 12); uhr.VerticalAlignment = VerticalAlignment.Top; uhr.Margin = new Thickness(12, 2, 0, 0); Grid.SetColumn(uhr, 2); g.Children.Add(uhr);
 
             if (a.Prozent >= 0)
@@ -706,7 +725,7 @@ namespace ClaudeIsland
             s.Children.Add(T(m.Kopf, 14, m.A == null ? Schrift : TextFarbe(m.A), true, 0, 1));
             if (m.A != null) { var t = T(m.A.Titel, 12.5, Schrift, true, 0, 1); t.HorizontalAlignment = HorizontalAlignment.Left; t.Margin = new Thickness(0, 1, 0, 0); s.Children.Add(t); }
             var antwort = m.A == null ? null : Antworten(m.A);
-            if (antwort == null && !string.IsNullOrEmpty(m.Text)) { var t = T(m.Text, 12, Grau, false, 0, 3); t.Margin = new Thickness(0, 2, 0, 0); s.Children.Add(t); }
+            if (antwort == null && !string.IsNullOrEmpty(m.Text)) { var t = T(m.Text, 12, Grau, false, 0, m.A == null ? 7 : 3); t.Margin = new Thickness(0, 2, 0, 0); s.Children.Add(t); }
             if (m.A == null) return new Grid { Children = { g } };
             var knopf = Klickbar(T("Öffnen", 12.5, Schrift, true, 0, 1), new Thickness(14, 6, 14, 7), 15, () => Oeffne(m.A));
             knopf.Background = B(Leise); knopf.Tag = Leise; knopf.VerticalAlignment = VerticalAlignment.Center; knopf.Margin = new Thickness(14, 0, 0, 0); Grid.SetColumn(knopf, 2); g.Children.Add(knopf);
@@ -730,11 +749,102 @@ namespace ClaudeIsland
             DockPanel.SetDock(zu, Dock.Right); kopf.Children.Add(zu); kopf.Children.Add(T("Glas der Island", 14, Schrift, true, 0, 1)); s.Children.Add(kopf);
             var wahl = new Grid { Margin = new Thickness(0, 9, 0, 0) }; for (int i = 0; i < 3; i++) wahl.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 1 ? new GridLength(10) : new GridLength(1, GridUnitType.Star) });
             var a = Glaskarte("Liquid Glass", "Milchig und weich", false); var c = Glaskarte("Prism Wrap Glass", "Klar, Kante bricht Licht", true); Grid.SetColumn(c, 2); wahl.Children.Add(a); wahl.Children.Add(c); s.Children.Add(wahl);
-            var r = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 11, 0, 0) }; var rand = new Thickness(0, 0, 8, 0); var innen = new Thickness(14, 5, 14, 6);
+            string wert = limit.Text, rest = Fokusrest(); int n = tagebuch.Anzahl;
+            var l = new StackPanel { Margin = new Thickness(0, 7, 0, 0) }; s.Children.Add(l);
+            l.Children.Add(Schalter("Schnellauftrag", kuerzelBelegt ? "Strg + Alt + I ist von einem anderen Programm belegt" : "Strg + Alt + I drücken, Satz tippen, Enter", schnellAn, () => { schnellAn = !schnellAn; Kuerzeln(); }));
+            l.Children.Add(Schalter("Limit-Anzeige", !limitAn ? "Ring zeigt, wie viel vom Claude-Limit weg ist" : wert ?? "Claude hat noch keine Werte hinterlegt", limitAn, () => limitAn = !limitAn));
+            l.Children.Add(Schalter("Kurzfassung", "Zwei Sätze zu jeder fertigen Aufgabe", kurzAn, () => kurzAn = !kurzAn));
+            l.Children.Add(Schalter("Fokus", rest ?? "Eine Stunde Ruhe, nur Rückfragen kommen durch", Fokus, () => fokusBis = Fokus ? DateTime.MinValue : DateTime.UtcNow.AddHours(1)));
+            l.Children.Add(Schalter("Tagesrückblick", !tagAn || n == 0 ? "Abends um 20 Uhr, was Claude geschafft hat" : "Heute " + Aufgaben(n) + ", " + Dauer(tagebuch.Zeit), tagAn, () => tagAn = !tagAn));
+            var r = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 9, 0, 0) }; var rand = new Thickness(0, 0, 8, 0); var innen = new Thickness(14, 5, 14, 6);
             r.Children.Add(Knopf(T(ton ? "Ton: an" : "Ton: aus", 12.5, Schrift, true, 0, 1), innen, rand, () => tonPunkt.Checked = !tonPunkt.Checked));
             r.Children.Add(Knopf(T(pause ? "Meldungen: aus" : "Meldungen: an", 12.5, Schrift, true, 0, 1), innen, rand, () => pausePunkt.Checked = !pausePunkt.Checked));
+            if (tagAn && n > 0) r.Children.Add(Knopf(T("Heute", 12.5, Schrift, true, 0, 1), innen, rand, () => { menueAuf = false; TagZeigen(); }));
             r.Children.Add(Knopf(T("Mehr …", 12.5, Schrift, true, 0, 1), innen, new Thickness(0), () => { Menue(false); tray.ContextMenuStrip.Show(WF.Cursor.Position); }));
             s.Children.Add(r); return new Grid { Children = { s } };
+        }
+
+        FrameworkElement Schalter(string name, string text, bool an, Action klick)
+        {
+            var z = new DockPanel(); var knauf = new Ellipse { Width = 16, Height = 16, Fill = Brushes.White, HorizontalAlignment = an ? HorizontalAlignment.Right : HorizontalAlignment.Left, Margin = new Thickness(2) };
+            var bahn = new Border { Width = 34, Height = 20, CornerRadius = new CornerRadius(10), Background = B(an ? Gruen : Spur), Child = knauf, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }; DockPanel.SetDock(bahn, Dock.Right); z.Children.Add(bahn);
+            var t = new StackPanel(); t.Children.Add(T(name, 12.5, Schrift, true, 0, 1)); t.Children.Add(T(text, 11.5, Grau, false, 0, 1)); z.Children.Add(t);
+            var k = Klickbar(z, new Thickness(9, 5, 9, 6), 12, () => { klick(); SpeichereConfig(); Aktualisiere(); }); k.Margin = new Thickness(-9, 0, -9, 0); return k;
+        }
+
+        // ---------- Zusätze ----------
+        string Fokusrest() { return Fokus ? "Noch " + Math.Ceiling((fokusBis - DateTime.UtcNow).TotalMinutes) + " Min, nur Rückfragen kommen durch" : null; }
+        static string Aufgaben(int n) { return n == 1 ? "1 Aufgabe" : n + " Aufgaben"; }
+
+        // Kleiner Ring: das knappere der beiden Fenster. Ohne Werte von Claude kein Ring.
+        FrameworkElement Limitring(double d)
+        {
+            var f = limit.Knapp; if (f == null) return null; var c = f.Prozent >= 90 ? Rot : f.Prozent >= 70 ? Orange : Gruen; var g = new Grid { Width = d, Height = d, VerticalAlignment = VerticalAlignment.Center };
+            g.Children.Add(new Ellipse { Stroke = B(Spur), StrokeThickness = 2.6 });
+            if (f.Prozent > 0) g.Children.Add(new System.Windows.Shapes.Path { Data = Bogen(d, 2.6, Math.Max(.03, Math.Min(.999, f.Prozent / 100))), Stroke = B(c), StrokeThickness = 2.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+            return g;
+        }
+
+        void Rueckblick()
+        {
+            if (!tagAn || pause || Fokus || tagebuch.Anzahl == 0 || tagebuch.Gezeigt == Tagebuch.Heute) return; int st = DateTime.Now.Hour; if (st < 20 && st >= 4) return;
+            tagebuch.Gezeigt = Tagebuch.Heute; tagebuch.Sichere(); TagZeigen();
+        }
+        void TagZeigen()
+        {
+            schlange.Enqueue(new Meldung { Kopf = "Heute: " + Aufgaben(tagebuch.Anzahl) + " in " + Dauer(tagebuch.Zeit), Text = tagebuch.Zeilen(5, Dauer), Farbe = Gruen, Zeichen = "✓", Dauer = 15 }); Aktualisiere();
+        }
+
+        void Kuerzeln()
+        {
+            UnregisterHotKey(hwnd, 1); kuerzelBelegt = schnellAn && !RegisterHotKey(hwnd, 1, 0x4003, 0x49);      // Strg + Alt + I, ohne Wiederholung
+            if (kuerzelBelegt) Notiz("KÜRZEL belegt");
+        }
+        IntPtr Kuerzel(IntPtr h, int was, IntPtr w, IntPtr l, ref bool erledigt)
+        {
+            if (was == 0x0312 && w.ToInt32() == 1) { erledigt = true; Eingabe(!eingabeAuf); } return IntPtr.Zero;
+        }
+
+        // Nur solange du tippst, darf die Island den Fokus haben. Danach bekommt ihn das vorige Fenster zurück.
+        void Eingabe(bool auf)
+        {
+            if (auf == eingabeAuf) return;
+            if (auf)
+            {
+                vorherVorne = GetForegroundWindow(); menueAuf = false; BaueEingabe(); eingabeAuf = true; Aktualisiere();
+                SetWindowLong(hwnd, -20, GetWindowLong(hwnd, -20) & ~0x08000000); SetForegroundWindow(hwnd); Activate(); Dispatcher.BeginInvoke(new Action(() => eingabe.Focus()), DispatcherPriority.Input); return;
+            }
+            bool vorne = GetForegroundWindow() == hwnd; eingabeAuf = false; SetWindowLong(hwnd, -20, GetWindowLong(hwnd, -20) | 0x08000000);
+            if (vorne && vorherVorne != IntPtr.Zero) SetForegroundWindow(vorherVorne); drueber = false; wegSeit = DateTime.MinValue; Aktualisiere();
+        }
+        void BaueEingabe()
+        {
+            if (eingabe != null) return;
+            eingabe = new TextBox { MaxLength = 600, TextWrapping = TextWrapping.Wrap, MaxLines = 5, FontSize = 14, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0), FocusVisualStyle = null, Cursor = Cursors.IBeam };
+            eingabe.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; Eingabe(false); } else if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0) { e.Handled = true; Abschicken(); } };
+            eingabe.TextChanged += (s, e) => { if (eingabeAuf) Dispatcher.BeginInvoke(new Action(Nachwachsen), DispatcherPriority.Loaded); };
+            Deactivated += (s, e) => { if (eingabeAuf) Eingabe(false); };      // woanders hingeklickt: zu, der Text bleibt stehen
+        }
+        FrameworkElement EingabeBild()
+        {
+            var alt = eingabe.Parent as Panel; if (alt != null) alt.Children.Remove(eingabe);
+            eingabe.Foreground = eingabe.CaretBrush = B(Schrift); eingabe.SelectionBrush = B(Blau);
+            var g = new StackPanel { Width = 388, Margin = new Thickness(18, 13, 18, 14) }; g.Children.Add(T("Was soll Claude tun?", 11.5, Grau, true, 0, 1)); eingabe.Margin = new Thickness(-2, 5, 0, 7); g.Children.Add(eingabe);
+            g.Children.Add(T("Enter öffnet Claude mit deinem Satz, Esc bricht ab", 11.5, Grau, false, 0, 1)); if (IsActive) Dispatcher.BeginInvoke(new Action(() => eingabe.Focus()), DispatcherPriority.Input);
+            var ganz = new Grid { Children = { g } }; ganz.MouseLeftButtonUp += (s, e) => eingabe.Focus(); return ganz;
+        }
+        double eingabeHoehe;
+        void Nachwachsen()
+        {
+            double neu = eingabe.ActualHeight; eingabe.Measure(new Size(388, double.PositiveInfinity)); neu = eingabe.DesiredSize.Height; if (!eingabeAuf || Math.Abs(neu - eingabeHoehe) < 2) return; eingabeHoehe = neu; if (modus == Modus.Eingabe) Zeige(false);
+        }
+        void Abschicken()
+        {
+            string t = eingabe.Text.Trim(); if (t == "") { Eingabe(false); return; }
+            vorherVorne = IntPtr.Zero; string link = Auftrag.Link(t); eingabe.Text = ""; eingabeHoehe = 0;
+            if (debug != null) Notiz("AUFTRAG " + link);
+            else try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); } catch (Exception ex) { Notiz(ex.Message); eingabe.Text = t; Hinweis("Claude lässt sich nicht öffnen", "Ist die Claude-App installiert? Dein Satz steht beim nächsten Mal noch da."); }
+            Eingabe(false);
         }
 
         FrameworkElement Glaskarte(string name, string text, bool alsPrisma)
@@ -854,7 +964,7 @@ namespace ClaudeIsland
         static double Skala() { return WF.Screen.PrimaryScreen.Bounds.Width / SystemParameters.PrimaryScreenWidth; }
         void Ziehen(object s, MouseEventArgs e)
         {
-            if (!gedrueckt) return;
+            if (!gedrueckt || eingabeAuf) return;
             if (e.LeftButton != MouseButtonState.Pressed) { gedrueckt = false; return; }
             double dx = (Maus().X - griff.X) / Skala();
             if (!zieht && Math.Abs(dx) > 6) { zieht = true; flaeche.CaptureMouse(); Los(); }
@@ -914,11 +1024,13 @@ namespace ClaudeIsland
 
         void LadeConfig()
         {
-            try { var o = J.Parse(File.ReadAllText(configPfad)); if (o == null) return; if (o.ContainsKey("ton")) ton = J.True(o, "ton"); if (o.ContainsKey("prisma")) prismaGewaehlt = J.True(o, "prisma"); if (projekt != null && o.ContainsKey("projekte")) projekt.An = J.True(o, "projekte"); if (o.ContainsKey("lage")) lage = Math.Max(0, Math.Min(1, Convert.ToDouble(o["lage"]))); } catch { }
+            try { var o = J.Parse(File.ReadAllText(configPfad)); if (o == null) return; if (o.ContainsKey("ton")) ton = J.True(o, "ton"); if (o.ContainsKey("prisma")) prismaGewaehlt = J.True(o, "prisma");
+                if (o.ContainsKey("schnell")) schnellAn = J.True(o, "schnell"); if (o.ContainsKey("limit")) limitAn = J.True(o, "limit"); if (o.ContainsKey("kurz")) kurzAn = J.True(o, "kurz"); if (o.ContainsKey("rueckblick")) tagAn = J.True(o, "rueckblick"); long f = J.Num(o, "fokusBis"); if (f > 0) fokusBis = Beobachter.Epoche.AddMilliseconds(f);
+                 if (projekt != null && o.ContainsKey("projekte")) projekt.An = J.True(o, "projekte"); if (o.ContainsKey("lage")) lage = Math.Max(0, Math.Min(1, Convert.ToDouble(o["lage"]))); } catch { }
         }
         void SpeichereConfig()
         {
-            try { File.WriteAllText(configPfad, "{\"ton\":" + (ton ? "true" : "false") + ",\"prisma\":" + (prismaGewaehlt ? "true" : "false") + (projekt == null ? "" : ",\"projekte\":" + (projekt.An ? "true" : "false")) + ",\"lage\":" + lage.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "}"); } catch { }
+            try { File.WriteAllText(configPfad, "{\"ton\":" + (ton ? "true" : "false") + ",\"prisma\":" + (prismaGewaehlt ? "true" : "false") + string.Concat(new[] { "schnell", "limit", "kurz", "rueckblick" }.Zip(new[] { schnellAn, limitAn, kurzAn, tagAn }, (n, an) => ",\"" + n + "\":" + (an ? "true" : "false")).ToArray()) + (Fokus ? ",\"fokusBis\":" + (long)(fokusBis - Beobachter.Epoche).TotalMilliseconds : "") + (projekt == null ? "" : ",\"projekte\":" + (projekt.An ? "true" : "false")) + ",\"lage\":" + lage.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "}"); } catch { }
         }
 
         // ---------- Nur für Tests ----------
@@ -956,6 +1068,8 @@ namespace ClaudeIsland
         delegate bool FensterRuf(IntPtr h, IntPtr l);
         [DllImport("user32.dll")] static extern bool EnumWindows(FensterRuf f, IntPtr l);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint m, uint taste);
+        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
@@ -1013,7 +1127,8 @@ namespace ClaudeIsland
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 Insel.Ruhig = args.Contains("--ruhig"); if (wert("--verzug") != null) Insel.Verzug = int.Parse(wert("--verzug"));
                 var insel = new Insel(wurzel, args.Contains("--alle"), debug, System.IO.Path.Combine(debug ?? eigen, "einstellungen.json"), hermes, kskn,
-                    wert("--app") ?? (test != null ? System.IO.Path.Combine(test, "app") : AppOrdner()), Annahme.Pipe(wert("--pipe") ?? "haupt"), wert("--absender") ?? (test != null ? null : "Claude_pzs8sxrjxfjjc!"));
+                    wert("--app") ?? (test != null ? System.IO.Path.Combine(test, "app") : AppOrdner()), Annahme.Pipe(wert("--pipe") ?? "haupt"), wert("--absender") ?? (test != null ? null : "Claude_pzs8sxrjxfjjc!"),
+                    test != null ? System.IO.Path.Combine(test, ".claude.json") : System.IO.Path.Combine(Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude.json"));
                 if (test == null && !args.Contains("--still")) insel.Hinweis("Claude Island läuft", "Ich melde mich, wenn Claude fertig ist oder dich braucht.");
                 string ende = wert("--ende"); if (ende != null) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(double.Parse(ende)) }; t.Tick += (s, e) => app.Shutdown(); t.Start(); }
                 app.Run(); GC.KeepAlive(mutex);

@@ -12,7 +12,7 @@ Ok 'Hook genau einmal, Rest erhalten' ($o.hooks.PermissionRequest.Count -eq 1 -a
 # Eigene Instanz mit vorgespielter Sitzung
 $w = "$env:TEMP\insel"; $d = "$w\debug"; New-Item -ItemType Directory -Force "$w\sessions", "$w\projects\p", $d | Out-Null
 $p = Start-Process $exe "--wurzel `"$w`" --debug `"$d`" --pipe probe" -PassThru; $sp = $PID
-function Sitz($st) { [IO.File]::WriteAllText("$w\sessions\1.json", "{`"pid`":$sp,`"sessionId`":`"abc`",`"status`":`"$st`",`"waitingFor`":`"permission prompt`",`"statusUpdatedAt`":$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - 2000),`"entrypoint`":`"cli`"}") }
+function Sitz($st) { [IO.File]::WriteAllText("$w\sessions\1.json", "{`"pid`":$sp,`"sessionId`":`"abc`",`"hostSessionId`":`"local_abc0`",`"status`":`"$st`",`"waitingFor`":`"permission prompt`",`"statusUpdatedAt`":$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - 2000),`"entrypoint`":`"cli`"}") }
 [IO.File]::WriteAllText("$w\projects\p\abc.jsonl", "{`"type`":`"user`",`"message`":{`"content`":`"Seite bauen`"}}`n{`"type`":`"assistant`",`"message`":{`"content`":[{`"type`":`"tool_use`",`"id`":`"t2`",`"name`":`"Bash`",`"input`":{`"command`":`"npm test`"}}]}}`n")
 Sitz busy; Start-Sleep 4
 [IO.File]::WriteAllText("$w\q.json", '{"session_id":"abc","tool_name":"Bash","tool_input":{"command":"npm test"}}')
@@ -21,10 +21,18 @@ Start-Sleep 1; Sitz waiting; Start-Sleep 3; [IO.File]::WriteAllText("$d\antwort"
 Ok 'Antwort kommt bei Claude an' ((Get-Content "$w\a.txt" -Raw) -like '*"behavior":"deny"*')
 # Prisma-Glas vor buntem Grund: Menü auf, Kante liest den Bildschirm ohne die Island selbst
 Stop-Process $p.Id -Force; Start-Sleep 1; [IO.File]::WriteAllText("$d\einstellungen.json", '{"ton":false,"prisma":true,"lage":0.5}')
+$neu = [DateTime]::UtcNow; [IO.File]::WriteAllText("$w\.claude.json", "{`"cachedUsageUtilization`":{`"fetchedAtMs`":$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()),`"utilization`":{`"five_hour`":{`"utilization`":42,`"resets_at`":`"$($neu.AddHours(2).ToString('o'))`"},`"seven_day`":{`"utilization`":17.5,`"resets_at`":`"$($neu.AddDays(3).ToString('o'))`"}}}}")
 $bunt = Start-Process powershell "-ExecutionPolicy Bypass -File test\bunt.ps1" -PassThru -WindowStyle Hidden; Start-Sleep 6
 Sitz busy; $p = Start-Process $exe "--wurzel `"$w`" --debug `"$d`" --pipe probe" -PassThru; Start-Sleep 8
 [IO.File]::WriteAllText("$d\menue", ''); Start-Sleep 5; [IO.File]::WriteAllText("$d\hover", ''); Start-Sleep 16; $l = Get-Content "$d\log.txt" -Raw
 Ok 'Prisma-Glas läuft' ($l -like '*PRISMA an True*' -and $l -notlike '*PRISMA aus*'); Ok 'Menü öffnet sich' ($l -like '*MODUS Menue*')
+# Zusätze: Limit, Schnellauftrag, Kurzfassung, Tagesrückblick, Fokus
+Ok 'Limit gelesen' ($l -like '*LIMIT 42*')
+[IO.File]::WriteAllText("$d\schnell", ''); Start-Sleep 4; [IO.File]::WriteAllText("$d\enter", ''); Start-Sleep 2; $l = Get-Content "$d\log.txt" -Raw
+Ok 'Schnellauftrag wird zum Link' ($l -like '*AUFTRAG claude://code/new?q=R%C3%A4um%20den%20Download-Ordner%20auf%20%26%20sag*')
+[IO.File]::AppendAllText("$w\projects\p\abc.jsonl", "{`"type`":`"assistant`",`"message`":{`"content`":[{`"type`":`"text`",`"text`":`"## Ergebnis`\n`\nDie Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch. Dritter Satz.`"}]}}`n")
+Sitz idle; Start-Sleep 14; $h = Get-Content "$d\ungelesen.json" -Raw -Encoding UTF8; Ok 'Kurzfassung hat zwei Sätze' ($h -like '*"kurz":"Die Seite steht und 3.5 MB Bilder sind drin. Alle Tests laufen durch."*')
+[IO.File]::WriteAllText("$d\heute", ''); Start-Sleep 4; Ok 'Tagesrückblick zählt' ((Get-Content "$d\heute.json" -Raw -Encoding UTF8) -like '*"titel":"Seite bauen"*')
 Stop-Process $bunt.Id -Force -ErrorAction SilentlyContinue
 Copy-Item "$d\*" $aus -Force -ErrorAction SilentlyContinue; Stop-Process $p.Id -Force -ErrorAction SilentlyContinue
 powershell -ExecutionPolicy Bypass -File windows\installieren.ps1 -Entfernen *>&1 | Tee-Object "$aus/entfernen.txt"
