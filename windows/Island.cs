@@ -38,7 +38,7 @@ namespace ClaudeIsland
         static readonly Color Orange = C("#FF9F0A"), Gruen = C("#30D158"), Rot = C("#FF453A");
         const double Breite = 460, HoeheKlein = 62, HoeheGross = 560, Rand = 8;
 
-        readonly Border pille = new Border();
+        readonly Border pille = new Border(); readonly System.Windows.Shapes.Path kerbe = new System.Windows.Shapes.Path { Fill = Brushes.Black, Visibility = Visibility.Collapsed };
         readonly Grid halter = new Grid(), flaeche = new Grid();
         readonly Border leuchte = new Border { IsHitTestVisible = false, Opacity = 0 }, schimmer = new Border { IsHitTestVisible = false, Opacity = 0 };
         readonly Beobachter beobachter; readonly KsknBeobachter kskn; readonly string ksknOrdner;
@@ -51,17 +51,18 @@ namespace ClaudeIsland
         Meldung meldung; DateTime meldungBis;
         Modus modus = Modus.Weg; string signatur = "";
         bool ton = true, pause, drueber, liest, zieht, gedrueckt; double lage = 0.5;
-        DateTime drueberSeit, wegSeit; Point griff; double griffLinks;
+        DateTime drueberSeit, wegSeit; Point griff; double griffMitte;
         WF.NotifyIcon tray; IntPtr hwnd; int zaehler, bild;
         readonly Glas glas; readonly DispatcherTimer glasTakt; bool glasGeht, glasLaeuft, folgt, glasTot; readonly DispatcherTimer schnell; int schnellNoch, glasZaehler;
         readonly Annahme annahme; readonly ProjektBeobachter projekt; readonly HashSet<string> lokaleTitel = new HashSet<string>(StringComparer.OrdinalIgnoreCase); readonly Dictionary<string, DateTime> beantwortet = new Dictionary<string, DateTime>(); DateTime gezeigtSeit;
         Meldung gezeigt; readonly DispatcherTimer mausTakt;
-        readonly Prisma prisma; bool prismaGewaehlt, menueAuf; DateTime menueBis; bool menueMehr;
+        readonly Prisma prisma; bool prismaGewaehlt, kerbeGewaehlt, menueAuf; DateTime menueBis; bool menueMehr;
         Tropfen tropfen; bool tropft, nahtlos;      // Start und Beenden, siehe Tropfen.cs
         // Zusätze, siehe Extras.cs
         bool schnellAn = true, limitAn = true, kurzAn = true, tagAn = true, klangAn = true, eingabeAuf, kuerzelBelegt; DateTime fokusBis; readonly Tagebuch tagebuch; readonly Limit limit; TextBox eingabe; IntPtr vorherVorne; volatile bool limitLiest; Neuheit neuheit; bool updatesAn = true, updateLaeuft; public bool fragtClaude;
         bool Fokus { get { return DateTime.UtcNow < fokusBis; } }
-        bool Prismatisch { get { return prismaGewaehlt && prisma != null && !prisma.Kaputt; } }
+        bool Prismatisch { get { return !kerbeGewaehlt && prismaGewaehlt && prisma != null && !prisma.Kaputt; } }
+        int Stil { get { return kerbeGewaehlt ? 2 : prismaGewaehlt ? 1 : 0; } }      // 0 Liquid Glass, 1 Prism Wrap Glass, 2 Notch
 
         static Color C(string s) { return (Color)ColorConverter.ConvertFromString(s); }
         static Brush B(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
@@ -82,13 +83,13 @@ namespace ClaudeIsland
             Lichtkante(); pille.BorderThickness = new Thickness(1); leuchte.BorderThickness = new Thickness(1.8);
             foreach (var b in new[] { pille, schimmer, leuchte }) { b.UseLayoutRounding = false; b.HorizontalAlignment = HorizontalAlignment.Center; b.VerticalAlignment = VerticalAlignment.Top; b.Margin = new Thickness(0, Rand, 0, 0); }
             halter.Margin = new Thickness(0, Rand + 1, 0, 0); halter.VerticalAlignment = VerticalAlignment.Top; halter.Clip = ausschnitt;
-            flaeche.Children.Add(pille); flaeche.Children.Add(schimmer); flaeche.Children.Add(halter); flaeche.Children.Add(leuchte);
+            flaeche.Children.Add(kerbe); flaeche.Children.Add(pille); flaeche.Children.Add(schimmer); flaeche.Children.Add(halter); flaeche.Children.Add(leuchte);
             flaeche.RenderTransform = schub; flaeche.Opacity = 0; flaeche.Cursor = Cursors.Hand;
             // Sofort auf die Maus reagieren, nicht erst beim nächsten Takt
             mausTakt = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Input, (s, e) => { mausTakt.Stop(); Aktualisiere(); }, Dispatcher); mausTakt.Stop();
             flaeche.MouseEnter += (s, e) => { drueber = true; drueberSeit = DateTime.UtcNow; MausGleich(100); };
             flaeche.MouseLeave += (s, e) => { drueber = false; wegSeit = DateTime.UtcNow; MausGleich(300); };
-            flaeche.PreviewMouseLeftButtonDown += (s, e) => { gedrueckt = true; zieht = false; griff = Maus(); griffLinks = Left; };
+            flaeche.PreviewMouseLeftButtonDown += (s, e) => { gedrueckt = true; zieht = false; griff = Maus(); griffMitte = Mitte; };
             flaeche.PreviewMouseMove += Ziehen;
             flaeche.PreviewMouseLeftButtonUp += (s, e) => { gedrueckt = false; if (zieht) { zieht = false; flaeche.ReleaseMouseCapture(); e.Handled = true; SpeichereConfig(); } };
             flaeche.MouseRightButtonUp += (s, e) => Menue(!menueAuf);
@@ -105,7 +106,7 @@ namespace ClaudeIsland
             annahme = new Annahme(pipe, () => Dispatcher.BeginInvoke(new Action(Aktualisiere)));
             try { glas = new Glas(); new WindowInteropHelper(this).Owner = glas.Handle; } catch (Exception ex) { Notiz("GLAS " + ex); }      // das Glas liegt immer direkt hinter der Pille
             try { prisma = new Prisma(glas == null ? IntPtr.Zero : glas.Handle); new WindowInteropHelper(this).Owner = prisma.Handle; } catch (Exception ex) { Notiz("PRISMA " + ex); }
-            new WindowInteropHelper(this).EnsureHandle(); if (prisma != null) prisma.Gewechselt = () => Dispatcher.BeginInvoke(new Action(PrismaGewechselt)); Glaswahl(prismaGewaehlt); GlasPruefen();
+            new WindowInteropHelper(this).EnsureHandle(); if (prisma != null) prisma.Gewechselt = () => Dispatcher.BeginInvoke(new Action(PrismaGewechselt)); if (kerbeGewaehlt) Stilwahl(2); else Glaswahl(prismaGewaehlt); GlasPruefen();
             HwndSource.FromHwnd(hwnd).AddHook(Kuerzel); if (debugOrdner == null) Kuerzeln();
 
             takt = new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Normal, (s, e) => Takt(), Dispatcher);
@@ -150,6 +151,7 @@ namespace ClaudeIsland
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "enter"))) { File.Delete(System.IO.Path.Combine(debug, "enter")); Abschicken(); }
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "heute"))) { File.Delete(System.IO.Path.Combine(debug, "heute")); menueAuf = false; TagZeigen(); }
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "menue"))) { File.Delete(System.IO.Path.Combine(debug, "menue")); Menue(true); }
+            if (debug != null && File.Exists(System.IO.Path.Combine(debug, "stil"))) { var w = File.ReadAllText(System.IO.Path.Combine(debug, "stil")).Split(' '); File.Delete(System.IO.Path.Combine(debug, "stil")); lage = double.Parse(w[1], System.Globalization.CultureInfo.InvariantCulture); Stilwahl(int.Parse(w[0])); signatur = ""; if (modus != Modus.Weg) Zeige(false); }
             if (debug != null && File.Exists(System.IO.Path.Combine(debug, "mehr"))) { File.Delete(System.IO.Path.Combine(debug, "mehr")); Menue(true); menueMehr = true; }
             if (debug != null && zaehler % 15 == 0) Notiz("LIMIT " + (limit.Knapp == null ? "ohne Wert" : limit.Knapp.Prozent + " | " + limit.Text) + " " + limit.Fehler);
             if (debug != null && prisma != null && zaehler % 15 == 0) Notiz("PRISMA an " + Prismatisch + ", Runden " + prisma.Runden + ", gezeichnet " + prisma.Bilder + ", je Bild " + (prisma.Rechenzeit / Math.Max(1, prisma.Bilder)).ToString("0.0") + " ms, Fehler " + prisma.Fehler);
@@ -250,18 +252,22 @@ namespace ClaudeIsland
                 meldung = m; meldungBis = jetzt.AddSeconds(m.Dauer);
             }
             Modus ziel = eingabeAuf ? Modus.Eingabe : menueAuf ? Modus.Menue : meldung != null ? Modus.Meldung : aufgaben.Count == 0 ? Modus.Weg : offen ? Modus.Liste : Vollbild() ? Modus.Weg : Modus.Kompakt;
-            string sig = ziel + "#" + string.Join(",", annahme.Alle().Select(f => f.Nr.ToString()).ToArray()) + "#" + (ziel == Modus.Eingabe ? "" : ziel == Modus.Menue ? "" + prismaGewaehlt + ton + pause + schnellAn + limitAn + kurzAn + tagAn + menueMehr + updatesAn + (projekt != null && projekt.An) + klangAn + Wort.Englisch + neuheit.Neu + updateLaeuft + kuerzelBelegt + Fokusrest() : ziel == Modus.Meldung ? meldung.Kopf + meldung.Text : ziel == Modus.Weg ? "" : string.Join("\n", aufgaben.Select(a => a.Signatur()).ToArray()));
+            string sig = ziel + "#" + string.Join(",", annahme.Alle().Select(f => f.Nr.ToString()).ToArray()) + "#" + (ziel == Modus.Eingabe ? "" : ziel == Modus.Menue ? "" + Stil + ton + pause + schnellAn + limitAn + kurzAn + tagAn + menueMehr + updatesAn + (projekt != null && projekt.An) + klangAn + Wort.Englisch + neuheit.Neu + updateLaeuft + kuerzelBelegt + Fokusrest() : ziel == Modus.Meldung ? meldung.Kopf + meldung.Text : ziel == Modus.Weg ? "" + Leerlauf : string.Join("\n", aufgaben.Select(a => a.Signatur()).ToArray()));
             if (sig == signatur) return;
             bool wechsel = ziel != modus; signatur = sig; gezeigtSeit = jetzt; modus = ziel;
             Zeige(wechsel);
         }
 
+        // Die Notch gehört zum Bildschirm: Läuft nichts, bleibt sie klein und leer stehen, außer im Vollbild
+        bool Leerlauf { get { return kerbeGewaehlt && !Vollbild(); } }
+
         void Zeige(bool wechsel)
         {
             sekunden.Clear();
             bool neu = modus == Modus.Meldung && meldung != gezeigt; gezeigt = modus == Modus.Meldung ? meldung : null; wechsel |= neu;
-            if (modus == Modus.Weg) { LichtAus(); Ziel(34, 34, 17, -46, 0, .95); Bildschirmfoto(); return; }
+            bool leer = modus == Modus.Weg; if (leer && !Leerlauf) { LichtAus(); Ziel(34, 34, 17, -46, 0, .95); Bildschirmfoto(); return; }
             if (!IsVisible) { Hell = Heller(300, 34); b.Setze(34); h.Setze(34); r.Setze(17); y.Setze(-34); deckung = 0; halter.Children.Clear(); if (nahtlos) { nahtlos = false; b.Setze(Tropfenlauf.PilleBreite); h.Setze(Tropfenlauf.PilleHoehe); y.Setze(0); deckung = 1; spur.Clear(); } }
+            if (leer) { LichtAus(); halter.Children.Clear(); if (!IsVisible) Show(); GlasStil(); Ziel(118, 20, 10, 0, 1, .9); Bildschirmfoto(); return; }
             FrameworkElement inhalt = modus == Modus.Kompakt ? Kompakt() : modus == Modus.Eingabe ? EingabeBild() : modus == Modus.Menue ? MenueBild() : modus == Modus.Liste ? Liste() : MeldungsBild(meldung, neu);
             inhalt.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double w = Math.Ceiling(inhalt.DesiredSize.Width), hh = Math.Ceiling(inhalt.DesiredSize.Height);
@@ -348,19 +354,44 @@ namespace ClaudeIsland
             double w = Math.Max(20, b.Wert), hh = Math.Max(20, h.Wert), rr = Math.Max(1, Math.Min(r.Wert, Math.Min(w, hh) / 2)); var ecken = new CornerRadius(rr);
             foreach (var p in new[] { pille, schimmer, leuchte }) { p.Width = w; p.Height = hh; p.CornerRadius = ecken; }
             ausschnitt.Rect = new Rect((Breite - w) / 2 + 1, 0, w - 2, hh - 2); ausschnitt.RadiusX = ausschnitt.RadiusY = Math.Max(0, rr - 1);
-            schub.Y = y.Wert; flaeche.Opacity = Math.Max(0, Math.Min(1, deckung));
+            schub.X = PilleLinks(w) - (Breite - w) / 2; schub.Y = y.Wert; flaeche.Opacity = Math.Max(0, Math.Min(1, deckung)); if (kerbeGewaehlt) { MaleKerbe(w, hh, rr); return; }
             if (glas == null && !Prismatisch) return;
             double k = Skala(); if (Prismatisch) { MalePrisma(k, w, hh, rr); return; }
             glas.Fenster((int)Math.Round(Left * k), (int)Math.Round(Top * k), (int)(Breite * k), (int)(HoeheGross * k));
             // Windows zeigt das Glas sofort, die Schrift-Ebene braucht ein paar Bilder länger: das Glas wartet auf sie
-            spur.Enqueue(new[] { (Breite - w) / 2 * k, (Rand + y.Wert) * k, w * k, hh * k, rr * k, flaeche.Opacity });
+            spur.Enqueue(new[] { PilleLinks(w) * k, (Rand + y.Wert) * k, w * k, hh * k, rr * k, flaeche.Opacity });
             float[] f = null; while (spur.Count > Verzug) f = spur.Dequeue().Select(v => (float)v).ToArray();
             if (f != null) glas.Form(f[0], f[1], f[2], f[3], f[4], f[5]);
         }
 
+        // Notch: schwarz, ohne Spalt am oberen Rand, mit weichen Übergängen. In der Ecke wächst sie auch in den Seitenrand hinein.
+        void MaleKerbe(double w, double hh, double rr)
+        {
+            schub.Y = y.Wert - Rand; double x = (Breite - w) / 2, oben = -schub.Y, unten = Rand + hh, hoch = unten - oben, linksFrei = PilleLinks(w), rechtsFrei = Breite - w - linksFrei;
+            if (hoch < 3) { kerbe.Data = null; return; }
+            bool links = FensterLinks <= 0 && linksFrei < .5, rechts = FensterLinks >= SystemParameters.PrimaryScreenWidth - Breite && rechtsFrei < .5; double weit = Math.Min(13, hoch * .45); rr = Math.Min(rr, hoch - weit);
+            kerbe.Data = Kerbenform(x, x + w, oben, unten, rr, links ? 0 : Math.Min(weit, linksFrei), rechts ? 0 : Math.Min(weit, rechtsFrei), links, rechts, weit);
+            var ecken = new CornerRadius(0, 0, rechts ? 0 : rr, links ? 0 : rr); foreach (var p in new[] { schimmer, leuchte }) p.CornerRadius = ecken; leuchte.BorderThickness = new Thickness(links ? 0 : 1.8, 0, rechts ? 0 : 1.8, 1.8);
+        }
+        // l, r: Breite der Bögen am oberen Rand.  links, rechts: hängt dort am Seitenrand, dann läuft der Bogen unten am Seitenrand aus
+        static Geometry Kerbenform(double x0, double x1, double oben, double unten, double rund, double l, double r, bool links, bool rechts, double weit)
+        {
+            const double c = .58; var g = new StreamGeometry(); using (var z = g.Open())
+            {
+                z.BeginFigure(new Point(x0 - l, oben), true, true);
+                if (l > 0) z.BezierTo(new Point(x0 - l * (1 - c), oben), new Point(x0, oben + l * (1 - c)), new Point(x0, oben + l), false, true);
+                if (links) { z.LineTo(new Point(x0, unten + weit), false, true); z.BezierTo(new Point(x0, unten + weit * (1 - c)), new Point(x0 + weit * (1 - c), unten), new Point(x0 + weit, unten), false, true); }
+                else { z.LineTo(new Point(x0, unten - rund), false, true); z.BezierTo(new Point(x0, unten - rund * (1 - c)), new Point(x0 + rund * (1 - c), unten), new Point(x0 + rund, unten), false, true); }
+                if (rechts) { z.LineTo(new Point(x1 - weit, unten), false, true); z.BezierTo(new Point(x1 - weit * (1 - c), unten), new Point(x1, unten + weit * (1 - c)), new Point(x1, unten + weit), false, true); }
+                else { z.LineTo(new Point(x1 - rund, unten), false, true); z.BezierTo(new Point(x1 - rund * (1 - c), unten), new Point(x1, unten - rund * (1 - c)), new Point(x1, unten - rund), false, true); }
+                z.LineTo(new Point(x1, oben + r), false, true); if (r > 0) z.BezierTo(new Point(x1, oben + r * (1 - c)), new Point(x1 + r * (1 - c), oben), new Point(x1 + r, oben), false, true);
+            }
+            g.Freeze(); return g;
+        }
+
         void MalePrisma(double k, double w, double hh, double rr)
         {
-            prisma.Ort((int)Math.Round(Left * k), (int)Math.Round(Top * k), false); spur.Enqueue(new[] { (Breite - w) / 2 * k, (Rand + y.Wert) * k, w * k, hh * k, rr * k, flaeche.Opacity });
+            prisma.Ort((int)Math.Round(Left * k), (int)Math.Round(Top * k), false); spur.Enqueue(new[] { PilleLinks(w) * k, (Rand + y.Wert) * k, w * k, hh * k, rr * k, flaeche.Opacity });
             double[] f = null; while (spur.Count > Verzug) f = spur.Dequeue();
             if (f != null) prisma.Form((float)f[0], (float)f[1], (float)f[2], (float)f[3], (float)f[4], (float)f[5], (float)k, (int)(Breite * k));
         }
@@ -371,15 +402,16 @@ namespace ClaudeIsland
         public void Aufgehen(string kopf, string text)
         {
             Action danach = () => { tropft = false; if (tropfen != null) Notiz("TROPFEN Start " + tropfen.Bilder + " Bilder in " + tropfen.Dauer.ToString("0.00") + " s " + tropfen.Fehler); Hinweis(kopf, text); Aktualisiere(); };
-            double k = Skala(), mx = (Left + Breite / 2) * k, my = (Top + Rand + Tropfenlauf.PilleHoehe / 2) * k; if (!Bewegt || !Tropfe()) { danach(); return; }
-            tropfen.Spiele(t => t > Tropfenlauf.Startdauer ? null : Tropfenlauf.Sammeln(t, mx, my, k), (float)k, false, Tropft, () => Dispatcher.BeginInvoke(new Action(() => { nahtlos = tropfen.Fehler == null; danach(); })), 130);
+            double k = Skala(), mx = (Left + PilleLinks(Tropfenlauf.PilleBreite) + Tropfenlauf.PilleBreite / 2) * k, my = (Top + (kerbeGewaehlt ? 0 : Rand) + Tropfenlauf.PilleHoehe / 2) * k; if (!Bewegt || !Tropfe()) { danach(); return; }
+            tropfen.Spiele(t => t > Tropfenlauf.Startdauer ? null : Tropfenlauf.Sammeln(t, mx, my, k), (float)k, false, Tropft, kerbeGewaehlt, () => Dispatcher.BeginInvoke(new Action(() => { nahtlos = tropfen.Fehler == null; danach(); })), 130);
         }
         void Verabschieden()
         {
             tray.Visible = false; if (tropft || !Bewegt || !Tropfe()) { Application.Current.Shutdown(); return; }
-            double k = Skala(), mx = (Left + Breite / 2) * k, w = Tropfenlauf.PilleBreite, hh = Tropfenlauf.PilleHoehe, rr = hh / 2, oben = Top + Rand; if (IsVisible) { w = b.Wert; hh = h.Wert; rr = r.Wert; oben += y.Wert; }
+            double k = Skala(), w = Tropfenlauf.PilleBreite, hh = Tropfenlauf.PilleHoehe, rr = hh / 2, oben = Top + (kerbeGewaehlt ? 0 : Rand); if (IsVisible) { w = b.Wert; hh = h.Wert; rr = r.Wert; oben += y.Wert; }
+            double mx = (Left + PilleLinks(w) + w / 2) * k;
             double boden = WF.Screen.PrimaryScreen.Bounds.Bottom; tropfen.Bilder = 0; signatur = "";
-            tropfen.Spiele(t => Tropfenlauf.Fallen(t, mx, (oben + hh / 2) * k, w * k, hh * k, rr * k, boden, k), (float)k, true, Tropft, () => Dispatcher.BeginInvoke(new Action(() => { Notiz("TROPFEN Ende " + tropfen.Bilder + " Bilder in " + tropfen.Dauer.ToString("0.00") + " s " + tropfen.Fehler); Application.Current.Shutdown(); })), 0);
+            tropfen.Spiele(t => Tropfenlauf.Fallen(t, mx, (oben + hh / 2) * k, w * k, hh * k, rr * k, boden, k), (float)k, true, Tropft, kerbeGewaehlt, () => Dispatcher.BeginInvoke(new Action(() => { Notiz("TROPFEN Ende " + tropfen.Bilder + " Bilder in " + tropfen.Dauer.ToString("0.00") + " s " + tropfen.Fehler); Application.Current.Shutdown(); })), 0);
             var weg = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(35) }; weg.Tick += (s, e) => { weg.Stop(); modus = Modus.Weg; Verstecke(); }; weg.Start();
         }
         bool Tropft { get { return ton && klangAn && !Fokus; } }
@@ -459,6 +491,11 @@ namespace ClaudeIsland
 
         void GlasStil()
         {
+            kerbe.Visibility = kerbeGewaehlt ? Visibility.Visible : Visibility.Collapsed; if (!kerbeGewaehlt) leuchte.BorderThickness = new Thickness(1.8);
+            if (kerbeGewaehlt)
+            {
+                Hell = false; Klar = false; halter.Effect = null; pille.BorderBrush = null; pille.Background = null; if (glas != null) glas.Zeige(false); if (prisma != null) prisma.Zeige(false); return;
+            }
             if (Prismatisch)
             {
                 // Kante und Tönung zeichnet das Prisma. Die Pille bleibt nur da, damit Klicks ankommen.
@@ -478,6 +515,11 @@ namespace ClaudeIsland
             e = new System.Windows.Media.Effects.DropShadowEffect { Color = f, ShadowDepth = 0, BlurRadius = 5, Opacity = 1, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance }; e.Freeze(); halter.Effect = e;
         }
 
+        void Stilwahl(int stil)
+        {
+            kerbeGewaehlt = stil == 2; signatur = ""; if (stil == 2) { if (prisma != null) prisma.Nimm(hwnd, false); Notiz("GLASWAHL Notch"); spur.Clear(); } else Glaswahl(stil == 1);
+            Platziere(); if (stil == 2) { GlasStil(); if (modus != Modus.Weg && IsVisible) Zeige(false); } Aktualisiere();
+        }
         void Glaswahl(bool neu)
         {
             prismaGewaehlt = neu; bool klappt = prisma != null && (neu ? prisma.Nimm(hwnd, true) : !prisma.Nimm(hwnd, false)); Notiz("GLASWAHL " + (neu ? "Prisma " + klappt + " " + (prisma == null ? "" : prisma.Fehler) : "Liquid"));
@@ -488,7 +530,7 @@ namespace ClaudeIsland
         // Das Prisma misst selbst, ob helle oder dunkle Schrift besser lesbar ist
         void PrismaGewechselt()
         {
-            if (!prismaGewaehlt) return;
+            if (!prismaGewaehlt || kerbeGewaehlt) return;
             if (prisma.Kaputt) { Notiz("PRISMA aus: " + prisma.Fehler); Glaswahl(false); GlasPruefen(); return; }      // zurück zum Milchglas, die Wahl bleibt gespeichert
             if (Hell == prisma.Hell || !IsVisible) return;
             Hell = prisma.Hell; GlasStil(); if (modus != Modus.Weg) Zeige(false);
@@ -496,9 +538,9 @@ namespace ClaudeIsland
 
         bool Heller(double b, double h)
         {
-            if (Prismatisch) return prisma.Hell;
+            if (kerbeGewaehlt) return false; if (Prismatisch) return prisma.Hell;
             double k = Skala(); bool war = Hell;
-            try { return Glas.Helligkeit((int)((Left + (Breite - b) / 2) * k), (int)((Top + Rand) * k), (int)(b * k), (int)(h * k), (int)(Rand * k)) > (war ? .46 : .56); } catch { return war; }
+            try { return Glas.Helligkeit((int)((Left + PilleLinks(b)) * k), (int)((Top + Rand) * k), (int)(b * k), (int)(h * k), (int)(Rand * k)) > (war ? .46 : .56); } catch { return war; }
         }
 
         // Zeichnet Windows wirklich Glas? Nach dem Erscheinen und nach jedem Kabelwechsel gleich ein paarmal hinsehen.
@@ -525,8 +567,8 @@ namespace ClaudeIsland
         void Nachsehen() { schnellNoch = 14; schnell.Start(); }
         void GlasLebt()
         {
-            if (Prismatisch || !glasGeht || !IsVisible || deckung < .97) return;
-            double k = Skala(), w = b.Wert, hh = h.Wert; int x = (int)((Left + (Breite - w) / 2) * k), oben = (int)((Top + Rand + y.Wert) * k); bool hell = Hell;
+            if (kerbeGewaehlt || Prismatisch || !glasGeht || !IsVisible || deckung < .97) return;
+            double k = Skala(), w = b.Wert, hh = h.Wert; int x = (int)((Left + PilleLinks(w)) * k), oben = (int)((Top + Rand + y.Wert) * k); bool hell = Hell;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 bool tot = false; try { tot = Glas.Tot(x, oben, (int)(w * k), (int)(hh * k), k, hell); } catch { }
@@ -538,15 +580,15 @@ namespace ClaudeIsland
         {
             bool geht = glas != null && !glasTot && Glas.Moeglich(); if (!folgt && ++glasZaehler % 5 == 0) GlasLebt();
             if (geht != glasGeht) { glasGeht = geht; Notiz("GLAS " + geht); GlasStil(); }
-            if (Prismatisch || glasLaeuft || !IsVisible || folgt) return;
+            if (kerbeGewaehlt || Prismatisch || glasLaeuft || !IsVisible || folgt) return;
             double b = this.b.Wert, h = this.h.Wert; bool neu = Hell; glasLaeuft = true;
-            double k = Skala(); int x = (int)((Left + (Breite - b) / 2) * k), y = (int)((Top + Rand) * k); bool war = Hell;
+            double k = Skala(); int x = (int)((Left + PilleLinks(b)) * k), y = (int)((Top + Rand) * k); bool war = Hell;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 try { neu = Glas.Helligkeit(x, y, (int)(b * k), (int)(h * k), (int)(Rand * k)) > (war ? .46 : .56); } catch { }
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    glasLaeuft = false; if (Prismatisch || neu == Hell) return;
+                    glasLaeuft = false; if (kerbeGewaehlt || Prismatisch || neu == Hell) return;
                     Hell = neu; GlasStil(); if (modus != Modus.Weg && IsVisible) Zeige(false);
                 }));
             });
@@ -798,9 +840,9 @@ namespace ClaudeIsland
             if (menueMehr) return MehrBild();
             var s = new StackPanel { Width = 380, Margin = new Thickness(16, 13, 16, 15) };
             var kopf = new DockPanel(); var zu = Klickbar(new System.Windows.Shapes.Path { Width = 10, Height = 10, Data = Geometry.Parse("M1,1 L9,9 M9,1 L1,9"), Stroke = B(Schrift), StrokeThickness = 1.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }, new Thickness(7), 12, () => Menue(false));
-            DockPanel.SetDock(zu, Dock.Right); kopf.Children.Add(zu); kopf.Children.Add(T(Wort.S("Glas der Island", "Island glass"), 14, Schrift, true, 0, 1)); s.Children.Add(kopf);
-            var wahl = new Grid { Margin = new Thickness(0, 9, 0, 0) }; for (int i = 0; i < 3; i++) wahl.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 1 ? new GridLength(10) : new GridLength(1, GridUnitType.Star) });
-            var a = Glaskarte("Liquid Glass", Wort.S("Milchig und weich", "Frosted and soft"), false); var c = Glaskarte("Prism Wrap Glass", Wort.S("Klar, Kante bricht Licht", "Clear, edges bend light"), true); Grid.SetColumn(c, 2); wahl.Children.Add(a); wahl.Children.Add(c); s.Children.Add(wahl);
+            DockPanel.SetDock(zu, Dock.Right); kopf.Children.Add(zu); kopf.Children.Add(T(Wort.S("Stil der Island", "Island style"), 14, Schrift, true, 0, 1)); s.Children.Add(kopf);
+            var wahl = new Grid { Margin = new Thickness(0, 9, 0, 0) }; for (int i = 0; i < 5; i++) wahl.ColumnDefinitions.Add(new ColumnDefinition { Width = i % 2 == 1 ? new GridLength(8) : new GridLength(1, GridUnitType.Star) });
+            var karten = new[] { Glaskarte("Liquid Glass", Wort.S("Milchig, weich", "Frosted, soft"), 0), Glaskarte("Prism Wrap", Wort.S("Klar, bricht Licht", "Clear, bends light"), 1), Glaskarte("Notch", Wort.S("Schwarz, am Rand", "Black, on the edge"), 2) }; for (int i = 0; i < 3; i++) { Grid.SetColumn(karten[i], i * 2); wahl.Children.Add(karten[i]); } s.Children.Add(wahl);
             string wert = limit.Text, rest = Fokusrest(); int n = tagebuch.Anzahl;
             var l = new StackPanel { Margin = new Thickness(0, 7, 0, 0) }; s.Children.Add(l);
             l.Children.Add(Schalter(Wort.S("Schnellauftrag", "Quick task"), kuerzelBelegt ? Wort.S("Strg + Alt + I ist von einem anderen Programm belegt", "Ctrl + Alt + I is taken by another program") : Wort.S("Strg + Alt + I drücken, Satz tippen, Enter", "Press Ctrl + Alt + I, type, hit Enter"), schnellAn, () => { schnellAn = !schnellAn; Kuerzeln(); }));
@@ -912,20 +954,25 @@ namespace ClaudeIsland
             Eingabe(false);
         }
 
-        FrameworkElement Glaskarte(string name, string text, bool alsPrisma)
+        FrameworkElement Glaskarte(string name, string text, int stil)
         {
-            bool an = prismaGewaehlt == alsPrisma; var s = new StackPanel();
+            bool an = Stil == stil; var s = new StackPanel();
             var probe = new Border { Height = 26, CornerRadius = new CornerRadius(13), Margin = new Thickness(0, 0, 0, 8) };
-            if (alsPrisma)
+            if (stil == 2)
+            {
+                var bild = new Grid { Height = 26, ClipToBounds = true }; bild.Children.Add(new Border { BorderBrush = B(W("#99FFFFFF", "#59000000")), BorderThickness = new Thickness(1.4, 1.4, 1.4, 0), CornerRadius = new CornerRadius(5, 5, 0, 0) });
+                bild.Children.Add(new System.Windows.Shapes.Path { Data = Kerbenform(13, 55, 0, 12, 6, 5, 5, false, false, 5), Fill = Brushes.Black, Stroke = B(W("#66FFFFFF", "#33000000")), StrokeThickness = .8, HorizontalAlignment = HorizontalAlignment.Center, Width = 68 }); probe.CornerRadius = new CornerRadius(0); probe.Child = bild;
+            }
+            else if (stil == 1)
             {
                 var v = new GradientStopCollection(); var f = new[] { "#FFFFFF", "#6FE3FF", "#5B6CFF", "#FF5BD1", "#FFB14A", "#FFF27A", "#FFFFFF" }; for (int i = 0; i < f.Length; i++) v.Add(new GradientStop(C(f[i]), i / (f.Length - 1.0)));
                 probe.BorderThickness = new Thickness(2.2); probe.BorderBrush = new LinearGradientBrush(v, new Point(0, 0), new Point(1, 1)); probe.Background = Brushes.Transparent;
             }
             else { probe.BorderThickness = new Thickness(1); probe.BorderBrush = B(W("#99FFFFFF", "#40000000")); probe.Background = B(W("#59FFFFFF", "#30000000")); }
             s.Children.Add(probe);
-            var z = new DockPanel(); if (an) { var h = Haken(); DockPanel.SetDock(h, Dock.Right); z.Children.Add(h); } z.Children.Add(T(name, 12.5, Schrift, true, 0, 1)); s.Children.Add(z);
+            s.Children.Add(T(name, 12.5, Schrift, true, 0, 1));
             s.Children.Add(T(text, 11.5, Grau, false, 0, 1));
-            var k = Knopf(s, new Thickness(11, 11, 11, 10), new Thickness(0), () => { if (prismaGewaehlt == alsPrisma) return; if (prisma != null) prisma.Neustart(); Glaswahl(alsPrisma); GlasPruefen(); SpeichereConfig(); Aktualisiere(); });
+            var k = Knopf(s, new Thickness(10, 11, 8, 10), new Thickness(0), () => { if (Stil == stil) return; if (prisma != null) prisma.Neustart(); Stilwahl(stil); GlasPruefen(); SpeichereConfig(); });
             k.BorderThickness = new Thickness(1.6); k.BorderBrush = B(an ? Blau : Colors.Transparent); return k;
         }
 
@@ -1035,9 +1082,9 @@ namespace ClaudeIsland
             if (!zieht && Math.Abs(dx) > 6) { zieht = true; flaeche.CaptureMouse(); Los(); }
             if (!zieht) return;
             double max = SystemParameters.PrimaryScreenWidth;
-            double mitte = Math.Max(110, Math.Min(max - 110, griffLinks + dx + Breite / 2));
+            double mitte = Grenze(griffMitte + dx);
             if (Math.Abs(mitte - max / 2) < 14) mitte = max / 2;   // rastet in der Mitte ein
-            lage = mitte / max; Schiebe(mitte - Breite / 2);
+            lage = mitte / max; Schiebe(FensterLinks);
         }
         // Schrift und Glas sind eigene Fenster: beim Ziehen in einem Zug versetzen, sonst läuft eines dem anderen davon
         void Schiebe(double links)
@@ -1048,10 +1095,21 @@ namespace ClaudeIsland
             if (d == IntPtr.Zero || !EndDeferWindowPos(d)) { Left = links; return; }
             if (prisma != null) prisma.Ort(x, oben, true);
         }
+        // Das Fenster bleibt immer ganz auf dem Bildschirm. Am Rand rückt darum die Pille im Fenster zur Seite, damit auch Aufgeklapptes ganz zu sehen ist.
+        double Grenze(double m) { double max = SystemParameters.PrimaryScreenWidth, luft = kerbeGewaehlt ? 0 : 110; return Math.Max(luft, Math.Min(max - luft, m)); }
+        double Mitte { get { return Grenze(lage * SystemParameters.PrimaryScreenWidth); } }
+        double FensterLinks { get { return Math.Max(0, Math.Min(SystemParameters.PrimaryScreenWidth - Breite, Mitte - Breite / 2)); } }
+        // Linke Kante einer w breiten Pille im Fenster. Die Notch rastet nahe der Ecke am Seitenrand ein.
+        double PilleLinks(double w)
+        {
+            double x = Mitte - FensterLinks - w / 2; if (!kerbeGewaehlt) return Math.Max(Rand, Math.Min(Breite - Rand - w, x));
+            double frei = Breite - w; x = Math.Max(0, Math.Min(frei, x)); if (Breite >= SystemParameters.PrimaryScreenWidth) return x;
+            if (FensterLinks <= 0) return Zieht(x); return FensterLinks >= SystemParameters.PrimaryScreenWidth - Breite ? frei - Zieht(frei - x) : x;
+        }
+        static double Zieht(double luft) { return luft >= 36 ? luft : Math.Max(0, (luft - 18) * 2); }
         void Platziere()
         {
-            double max = SystemParameters.PrimaryScreenWidth;
-            Left = Math.Max(110, Math.Min(max - 110, lage * max)) - Breite / 2; Top = 0;
+            Left = FensterLinks; Top = 0;
             Los();
         }
 
@@ -1088,13 +1146,13 @@ namespace ClaudeIsland
 
         void LadeConfig()
         {
-            try { var o = J.Parse(File.ReadAllText(configPfad)); if (o == null) return; if (o.ContainsKey("ton")) ton = J.True(o, "ton"); if (o.ContainsKey("prisma")) prismaGewaehlt = J.True(o, "prisma");
+            try { var o = J.Parse(File.ReadAllText(configPfad)); if (o == null) return; if (o.ContainsKey("ton")) ton = J.True(o, "ton"); if (o.ContainsKey("prisma")) prismaGewaehlt = J.True(o, "prisma"); kerbeGewaehlt = J.True(o, "notch");
                 if (o.ContainsKey("schnell")) schnellAn = J.True(o, "schnell"); if (o.ContainsKey("limit")) limitAn = J.True(o, "limit"); if (o.ContainsKey("kurz")) kurzAn = J.True(o, "kurz"); if (o.ContainsKey("rueckblick")) tagAn = J.True(o, "rueckblick"); if (o.ContainsKey("updates")) updatesAn = J.True(o, "updates"); if (o.ContainsKey("tropfen")) klangAn = J.True(o, "tropfen"); string wahl = J.Str(o, "sprache"); if (wahl == "de" || wahl == "en") Wort.Wahl = wahl; neuheit.Gemeldet = J.Str(o, "gemeldet") ?? ""; long f = J.Num(o, "fokusBis"); if (f > 0) fokusBis = Beobachter.Epoche.AddMilliseconds(f);
                  if (projekt != null && o.ContainsKey("projekte")) projekt.An = J.True(o, "projekte"); if (o.ContainsKey("lage")) lage = Math.Max(0, Math.Min(1, Convert.ToDouble(o["lage"]))); } catch { }
         }
         void SpeichereConfig()
         {
-            try { File.WriteAllText(configPfad, "{\"ton\":" + (ton ? "true" : "false") + ",\"prisma\":" + (prismaGewaehlt ? "true" : "false") + string.Concat(new[] { "schnell", "limit", "kurz", "rueckblick", "updates", "tropfen" }.Zip(new[] { schnellAn, limitAn, kurzAn, tagAn, updatesAn, klangAn }, (n, an) => ",\"" + n + "\":" + (an ? "true" : "false")).ToArray()) + (Wort.Wahl == null ? "" : ",\"sprache\":\"" + Wort.Wahl + "\"") + (neuheit.Gemeldet == "" ? "" : ",\"gemeldet\":\"" + neuheit.Gemeldet + "\"") + (Fokus ? ",\"fokusBis\":" + (long)(fokusBis - Beobachter.Epoche).TotalMilliseconds : "") + (projekt == null ? "" : ",\"projekte\":" + (projekt.An ? "true" : "false")) + ",\"lage\":" + lage.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "}"); } catch { }
+            try { File.WriteAllText(configPfad, "{\"ton\":" + (ton ? "true" : "false") + ",\"prisma\":" + (prismaGewaehlt ? "true" : "false") + ",\"notch\":" + (kerbeGewaehlt ? "true" : "false") + string.Concat(new[] { "schnell", "limit", "kurz", "rueckblick", "updates", "tropfen" }.Zip(new[] { schnellAn, limitAn, kurzAn, tagAn, updatesAn, klangAn }, (n, an) => ",\"" + n + "\":" + (an ? "true" : "false")).ToArray()) + (Wort.Wahl == null ? "" : ",\"sprache\":\"" + Wort.Wahl + "\"") + (neuheit.Gemeldet == "" ? "" : ",\"gemeldet\":\"" + neuheit.Gemeldet + "\"") + (Fokus ? ",\"fokusBis\":" + (long)(fokusBis - Beobachter.Epoche).TotalMilliseconds : "") + (projekt == null ? "" : ",\"projekte\":" + (projekt.An ? "true" : "false")) + ",\"lage\":" + lage.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "}"); } catch { }
         }
 
         // ---------- Nur für Tests ----------
