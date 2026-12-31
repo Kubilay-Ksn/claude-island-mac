@@ -21,7 +21,7 @@ namespace ClaudeIsland
     // Unveränderliche Momentaufnahme für die Anzeige
     public class Aufgabe
     {
-        public string Id, HostId, Titel, Detail, WarteArt;
+        public string Id, HostId, Titel, Detail, WarteArt, Kurz;
         public Zustand Zustand;
         public DateTime Beginn, Ende;
         public List<Schritt> Schritte = new List<Schritt>();
@@ -138,7 +138,7 @@ namespace ClaudeIsland
                 if (t == "text")
                 {
                     LetzterText = J.True(o, "isApiErrorMessage") ? Sprache.Fehler(J.Str(o, "error"), J.Str(p, "text")) : J.Str(p, "text");
-                    if (!J.True(o, "isApiErrorMessage")) { Fehler = false; Aktion = "Schreibt eine Antwort"; }
+                    if (!J.True(o, "isApiErrorMessage")) { Fehler = false; Aktion = Wort.S("Schreibt eine Antwort", "Writing an answer"); }
                 }
                 else if (t == "tool_use")
                 {
@@ -169,7 +169,7 @@ namespace ClaudeIsland
                     {
                         ergebnis = true;
                         string id = J.Str(p, "tool_use_id");
-                        string[] war; if (id != null && offen.TryGetValue(id, out war) && (war[0] == "AskUserQuestion" || war[0] == "ExitPlanMode")) Aktion = "Denkt nach";
+                        string[] war; if (id != null && offen.TryGetValue(id, out war) && (war[0] == "AskUserQuestion" || war[0] == "ExitPlanMode")) Aktion = Wort.S("Denkt nach", "Thinking");
                         Zu(id);
                         Schritt neu;
                         if (id != null && neueTasks.TryGetValue(id, out neu))
@@ -204,7 +204,7 @@ namespace ClaudeIsland
             if (projekt) text = Auspacken(text);
             // Neuer Auftrag von dir: alles Alte zurücksetzen
             Schritte = new List<Schritt>(); offen.Clear(); offenReihenfolge.Clear(); neueTasks.Clear();
-            Aktion = "Denkt nach"; LetzterText = null; Fehler = Abgebrochen = false; Prompt = text;
+            Aktion = Wort.S("Denkt nach", "Thinking"); LetzterText = null; Fehler = Abgebrochen = false; Prompt = text;
             DateTime d;
             if (DateTime.TryParse(J.Str(o, "timestamp"), null, System.Globalization.DateTimeStyles.AdjustToUniversal, out d)) Beginn = d;
         }
@@ -214,7 +214,7 @@ namespace ClaudeIsland
             var m = Regex.Matches(t, "<message\\b[^>]*from=\"human\"[^>]*>(.*?)</message>|<cited\\b[^>]*author=\"user\"[^>]*>(.*?)</cited>", RegexOptions.Singleline);
             string s = m.Count == 0 ? "" : m[m.Count - 1].Groups[1].Value + m[m.Count - 1].Groups[2].Value;
             s = Regex.Replace(System.Net.WebUtility.HtmlDecode(s), @"\s+", " ").Trim();
-            return s == "" ? "Auftrag aus dem Projekt" : s;
+            return s == "" ? Wort.S("Auftrag aus dem Projekt", "Task from the project") : s;
         }
 
         static string Flach(object c)
@@ -250,7 +250,7 @@ namespace ClaudeIsland
             if (name == "TodoWrite") { Schritte = Liste(ein, "todos"); return true; }
             if (name == "TaskCreate")
             {
-                var n = new Schritt { Text = J.Str(ein, "subject") ?? "Aufgabe", Status = "pending" };
+                var n = new Schritt { Text = J.Str(ein, "subject") ?? Wort.S("Aufgabe", "Task"), Status = "pending" };
                 Schritte = Schritte.Concat(new[] { n }).ToList(); neueTasks[id] = n;
                 return true;
             }
@@ -285,33 +285,33 @@ namespace ClaudeIsland
         {
             switch (n)
             {
-                case "Bash": case "PowerShell": return J.Str(ein, "description") ?? Kurz(J.Str(ein, "command"), 90) ?? "Führt einen Befehl aus";
-                case "Edit": case "NotebookEdit": return "Bearbeitet " + Datei(ein);
-                case "Write": return "Schreibt " + Datei(ein);
-                case "Read": return "Liest " + Datei(ein);
-                case "Glob": case "Grep": return "Durchsucht Dateien";
-                case "WebSearch": return "Sucht im Web: " + Kurz(J.Str(ein, "query"), 60);
-                case "WebFetch": return "Liest eine Webseite";
-                case "Agent": case "Task": return "Teilaufgabe: " + (J.Str(ein, "description") ?? "läuft");
-                case "Skill": return "Nutzt Skill " + J.Str(ein, "skill");
-                case "ExitPlanMode": return "Plan ansehen und freigeben";
+                case "Bash": case "PowerShell": return J.Str(ein, "description") ?? Kurz(J.Str(ein, "command"), 90) ?? Wort.S("Führt einen Befehl aus", "Running a command");
+                case "Edit": case "NotebookEdit": return Wort.S("Bearbeitet ", "Editing ") + Datei(ein);
+                case "Write": return Wort.S("Schreibt ", "Writing ") + Datei(ein);
+                case "Read": return Wort.S("Liest ", "Reading ") + Datei(ein);
+                case "Glob": case "Grep": return Wort.S("Durchsucht Dateien", "Searching files");
+                case "WebSearch": return Wort.S("Sucht im Web: ", "Searching the web: ") + Kurz(J.Str(ein, "query"), 60);
+                case "WebFetch": return Wort.S("Liest eine Webseite", "Reading a web page");
+                case "Agent": case "Task": return Wort.S("Teilaufgabe: ", "Subtask: ") + (J.Str(ein, "description") ?? Wort.S("läuft", "running"));
+                case "Skill": return Wort.S("Nutzt Skill ", "Using skill ") + J.Str(ein, "skill");
+                case "ExitPlanMode": return Wort.S("Plan ansehen und freigeben", "Review and approve the plan");
                 case "AskUserQuestion":
-                    foreach (var q in J.List(ein, "questions")) return J.Str(q, "question") ?? "Hat eine Frage";
-                    return "Hat eine Frage";
+                    foreach (var q in J.List(ein, "questions")) return J.Str(q, "question") ?? Wort.S("Hat eine Frage", "Has a question");
+                    return Wort.S("Hat eine Frage", "Has a question");
                 case "ToolSearch": return null;
             }
             if (n.StartsWith("mcp__ccd_")) return null;
-            if (n.Contains("Browser") || n.Contains("chrome")) return "Arbeitet im Browser";
-            if (n.Contains("computer-use")) return "Bedient ein Programm";
-            if (n.StartsWith("mcp__")) return "Nutzt " + n.Substring(n.LastIndexOf("__") + 2).Replace('_', ' ');
-            return "Nutzt " + n;
+            if (n.Contains("Browser") || n.Contains("chrome")) return Wort.S("Arbeitet im Browser", "Working in the browser");
+            if (n.Contains("computer-use")) return Wort.S("Bedient ein Programm", "Using an app");
+            if (n.StartsWith("mcp__")) return Wort.S("Nutzt ", "Using ") + n.Substring(n.LastIndexOf("__") + 2).Replace('_', ' ');
+            return Wort.S("Nutzt ", "Using ") + n;
         }
 
         public static string Fehler(string art, string text)
         {
-            if (art == "rate_limit") return "Dein Nutzungslimit ist erreicht.";
-            if (art == "server_error") return "Keine Verbindung zu Claude. Prüf dein Internet und schick die Nachricht nochmal.";
-            if (art == "authentication_failed") return "Du musst dich bei Claude neu anmelden.";
+            if (art == "rate_limit") return Wort.S("Dein Nutzungslimit ist erreicht.", "You have reached your usage limit.");
+            if (art == "server_error") return Wort.S("Keine Verbindung zu Claude. Prüf dein Internet und schick die Nachricht nochmal.", "No connection to Claude. Check your internet and send the message again.");
+            if (art == "authentication_failed") return Wort.S("Du musst dich bei Claude neu anmelden.", "You need to sign in to Claude again.");
             return text;
         }
 
@@ -322,7 +322,7 @@ namespace ClaudeIsland
             return t.Length <= max ? t : t.Substring(0, max - 1).TrimEnd() + "…";
         }
 
-        static string OhneMarkdown(string t)
+        public static string OhneMarkdown(string t)
         {
             t = Regex.Replace(t, "```.*?(```|$)", " ", RegexOptions.Singleline);
             t = Regex.Replace(t, @"!?\[([^\]]*)\]\([^)]*\)", "$1");
@@ -425,7 +425,7 @@ namespace ClaudeIsland
             {
                 foreach (var x in J.Liste(File.ReadAllText(merk, Encoding.UTF8)) ?? new object[0])
                 {
-                    var a = new Aufgabe { Id = J.Str(x, "id"), HostId = J.Str(x, "chat"), Titel = J.Str(x, "titel"), Detail = J.Str(x, "detail"), HatFrage = J.True(x, "frage"), Zustand = J.True(x, "fehler") ? Zustand.Fehler : Zustand.Fertig, Beginn = Epoche.AddMilliseconds(J.Num(x, "beginn")), Ende = Epoche.AddMilliseconds(J.Num(x, "ende")), Ungelesen = true };
+                    var a = new Aufgabe { Id = J.Str(x, "id"), HostId = J.Str(x, "chat"), Titel = J.Str(x, "titel"), Detail = J.Str(x, "detail"), Kurz = J.Str(x, "kurz"), HatFrage = J.True(x, "frage"), Zustand = J.True(x, "fehler") ? Zustand.Fehler : Zustand.Fertig, Beginn = Epoche.AddMilliseconds(J.Num(x, "beginn")), Ende = Epoche.AddMilliseconds(J.Num(x, "ende")), Ungelesen = true };
                     if (a.Id != null && (DateTime.UtcNow - a.Ende).TotalDays < 3) ungelesen[a.Id] = a;
                 }
             }
@@ -437,7 +437,7 @@ namespace ClaudeIsland
         // Übersteht so auch einen Neustart der Island
         void Merke()
         {
-            string t = new JavaScriptSerializer().Serialize(ungelesen.Values.Select(a => new Dictionary<string, object> { { "id", a.Id }, { "chat", a.HostId }, { "titel", a.Titel }, { "detail", a.Detail }, { "frage", a.HatFrage }, { "fehler", a.Zustand == Zustand.Fehler },
+            string t = new JavaScriptSerializer().Serialize(ungelesen.Values.Select(a => new Dictionary<string, object> { { "id", a.Id }, { "chat", a.HostId }, { "titel", a.Titel }, { "detail", a.Detail }, { "kurz", a.Kurz }, { "frage", a.HatFrage }, { "fehler", a.Zustand == Zustand.Fehler },
                 { "beginn", (long)(a.Beginn - Epoche).TotalMilliseconds }, { "ende", (long)(a.Ende - Epoche).TotalMilliseconds } }).ToArray());
             if (t == gemerkt) return; gemerkt = t;
             try { File.WriteAllText(merkDatei, t, new UTF8Encoding(false)); } catch { }
@@ -531,12 +531,12 @@ namespace ClaudeIsland
             if (z == Zustand.Wartet)
             {
                 var o = v.Offen(); string name = o == null ? null : o[0];
-                a.WarteArt = name == "AskUserQuestion" ? "Claude hat eine Frage" : name == "ExitPlanMode" ? "Plan ist bereit"
-                    : s.WartetAuf == "permission prompt" ? "Claude braucht deine Freigabe" : "Claude wartet auf dich";
-                a.Detail = o == null ? "Öffne die Sitzung, um weiterzumachen." : Sprache.Kurz(o[1], 170);
+                a.WarteArt = name == "AskUserQuestion" ? Wort.S("Claude hat eine Frage", "Claude has a question") : name == "ExitPlanMode" ? Wort.S("Plan ist bereit", "Plan is ready")
+                    : s.WartetAuf == "permission prompt" ? Wort.S("Claude braucht deine Freigabe", "Claude needs your approval") : Wort.S("Claude wartet auf dich", "Claude is waiting for you");
+                a.Detail = o == null ? Wort.S("Öffne die Sitzung, um weiterzumachen.", "Open the session to continue.") : Sprache.Kurz(o[1], 170);
             }
-            else if (z == Zustand.Arbeitet) a.Detail = Sprache.Kurz(v.Aktion, 110) ?? "Denkt nach";
-            else { a.Detail = Sprache.Fazit(v.LetzterText, out a.HatFrage); }
+            else if (z == Zustand.Arbeitet) a.Detail = Sprache.Kurz(v.Aktion, 110) ?? Wort.S("Denkt nach", "Thinking");
+            else { a.Detail = Sprache.Fazit(v.LetzterText, out a.HatFrage); if (z == Zustand.Fertig) a.Kurz = Fassung.Zwei(v.LetzterText); }
             if (z == Zustand.Fertig && !a.HatFrage && a.Schritte.Count > 0)
                 a.Schritte = a.Schritte.Select(x => new Schritt { Text = x.Text, Status = x.Status == "in_progress" ? "completed" : x.Status }).ToList();
             return a;

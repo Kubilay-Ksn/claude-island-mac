@@ -42,22 +42,48 @@ class Umgebung {
 }
 
 // Autostart über einen LaunchAgent: funktioniert auch ohne Apple-Entwicklerkonto
+// Zwei Arten: „anmelden“ öffnet die Island nach jedem Neustart, „claude“ lässt waechter.sh auf den Start von Claude warten
+const xml = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;'), MARKE = 'studio.kskn.claude-island', startdienst = (...a) => ruf('/bin/launchctl', a);
 const Autostart = {
-  datei: () => path.join(os.homedir(), 'Library', 'LaunchAgents', 'studio.kskn.claude-island.plist'),
-  an: () => fs.existsSync(Autostart.datei()),
-  text: app => `<?xml version="1.0" encoding="UTF-8"?>
+  datei: () => path.join(os.homedir(), 'Library', 'LaunchAgents', MARKE + '.plist'),
+  art() { try { return fs.readFileSync(Autostart.datei(), 'utf8').includes('waechter.sh') ? 'claude' : 'anmelden'; } catch { return null; } },
+  text: (art, app, claude) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>Label</key><string>studio.kskn.claude-island</string>
-  <key>ProgramArguments</key><array><string>/usr/bin/open</string><string>-g</string><string>${app.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</string></array>
-  <key>RunAtLoad</key><true/>
+  <key>Label</key><string>${MARKE}</string>
+  <key>ProgramArguments</key><array>${(art === 'claude' ? ['/bin/bash', app + '/Contents/Resources/app/waechter.sh', claude] : ['/usr/bin/open', '-g', app]).map(t => `<string>${xml(t)}</string>`).join('')}</array>
+  <key>RunAtLoad</key><true/>${art === 'claude' ? '\n  <key>KeepAlive</key><true/><key>ProcessType</key><string>Background</string>' : ''}
 </dict></plist>
 `,
-  setze(an, app) {
-    const d = Autostart.datei();
-    if (!an) { try { fs.unlinkSync(d); } catch { } return; }
-    fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, Autostart.text(app));
+  async setze(art, app, claude) {
+    const d = Autostart.datei(), ich = `gui/${process.getuid()}`, war = Autostart.art();
+    if (!art) { try { fs.unlinkSync(d); } catch { } } else { fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, Autostart.text(art, app, claude)); }
+    if (war === 'claude') await startdienst('bootout', `${ich}/${MARKE}`);
+    if (art === 'claude') { await startdienst('bootstrap', ich, d); await startdienst('kickstart', `${ich}/${MARKE}`); }
+  },
+  // Läuft der Wächter mit dem richtigen Pfad? Sonst neu eintragen
+  async pruefe(app, claude) {
+    if (Autostart.art() !== 'claude') return;
+    if (fs.readFileSync(Autostart.datei(), 'utf8') !== Autostart.text('claude', app, claude) || !await startdienst('print', `gui/${process.getuid()}/${MARKE}`)) await Autostart.setze('claude', app, claude);
   }
 };
 
-module.exports = { Umgebung, Autostart, programm, ausLsappinfo };
+// Läuft Claude gerade, als App oder im Terminal? War es da und ist seit 8 Sekunden ganz weg, darf auch die Island gehen.
+class Mitlauf {
+  constructor(claude) { this.ordner = path.join(claude, 'sessions'); this.gesehen = false; this.wegSeit = 0; }
+  terminal() {
+    try {
+      return fs.readdirSync(this.ordner).some(f => {
+        const p = parseInt(f, 10); if (!(p > 0) || !f.endsWith('.json')) return false;
+        try { if (!/"entrypoint" *: *"(cli|claude-vscode)"/.test(fs.readFileSync(path.join(this.ordner, f), 'utf8'))) return false; } catch { return true; }      // wird gerade geschrieben
+        try { process.kill(p, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+      });
+    } catch { return false; }
+  }
+  async zu() {
+    const da = this.terminal() || !!await ruf('/usr/bin/pgrep', ['-x', 'Claude']); if (da) { this.gesehen = true; this.wegSeit = 0; return false; }
+    if (!this.gesehen) return false; this.wegSeit = this.wegSeit || Date.now(); return Date.now() - this.wegSeit > 8000;
+  }
+}
+
+module.exports = { Umgebung, Autostart, Mitlauf, programm, ausLsappinfo };

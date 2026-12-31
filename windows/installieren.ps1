@@ -27,17 +27,20 @@ function Setze-Hook([bool]$an) {
   [IO.File]::WriteAllText($datei, ($o | ConvertTo-Json -Depth 100), (New-Object Text.UTF8Encoding $false))
 }
 
-Get-Process 'Claude Island' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+function Beende { Get-Process 'Claude Island' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force; Start-Sleep -Milliseconds 700 }
 if ($Entfernen) {
+  Beende
   Setze-Hook $false; if (Test-Path $lnk) { Remove-Item $lnk }
   Start-Sleep 1; if (Test-Path $ordner) { Remove-Item $ordner -Recurse -Force }
   'OK: Claude Island ist entfernt.'; return
 }
 if ([Environment]::OSVersion.Version.Build -lt 22000) { throw 'Claude Island braucht Windows 11.' }
-Start-Sleep -Milliseconds 500; New-Item -ItemType Directory -Force $ordner | Out-Null
-& (Join-Path $PSScriptRoot 'bauen.ps1') -Ziel $exe | Out-Null
-$l = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); $l.TargetPath = $exe; $l.WorkingDirectory = $ordner; $l.Save()
+New-Item -ItemType Directory -Force $ordner | Out-Null
+# Erst bauen, dann tauschen: Schlägt etwas fehl, läuft die alte Fassung weiter
+& (Join-Path $PSScriptRoot 'bauen.ps1') -Ziel "$exe.neu" | Out-Null
+Beende; Move-Item "$exe.neu" $exe -Force
+$l = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); $l.TargetPath = $exe; $l.Arguments = '--anmeldung'; $l.WorkingDirectory = $ordner; $l.Save()
 $hook = 'Antworten per Knopf: an.'
 if ($OhneAntworten) { $hook = 'Antworten per Knopf: aus.' } else { try { Setze-Hook $true } catch { $hook = "Antworten per Knopf: aus, settings.json war nicht lesbar ($($_.Exception.Message))." } }
 if (-not $NichtStarten) { Start-Process $exe }
-"OK: Claude Island läuft und startet mit Windows. $hook"
+"OK: Claude Island läuft und geht ab jetzt mit Claude auf und zu (abschaltbar im Menü unter Mehr). $hook"

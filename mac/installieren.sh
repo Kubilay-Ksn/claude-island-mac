@@ -10,7 +10,7 @@ esac
 sag() { echo "$1" >&2; exit 1; }
 [ "$(uname -s)" = Darwin ] || sag "FEHLER: Das ist kein Mac. Unter Windows: windows/installieren.ps1"
 [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ] || sag "FEHLER: Claude Island braucht macOS 13 oder neuer."
-HIER="$(cd "$(dirname "$0")" && pwd)"
+HIER="$(cd "$(dirname "$0")" && pwd)"; NR="$(tr -d "[:space:]" < "$HIER/../version.txt")"
 ZIEL=/Applications; [ -w "$ZIEL" ] || { ZIEL="$HOME/Applications"; mkdir -p "$ZIEL"; }
 APP="$ZIEL/Claude Island.app"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -25,12 +25,15 @@ mv "$B/Contents/MacOS/Electron" "$B/Contents/MacOS/Claude Island"
 setze() { /usr/libexec/PlistBuddy -c "Set :$1 $2" "$P" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :$1 $3 $2" "$P"; }
 setze CFBundleExecutable "Claude Island" string; setze CFBundleName "Claude Island" string; setze CFBundleDisplayName "Claude Island" string
 setze CFBundleIdentifier studio.kskn.claude-island string; setze CFBundleIconFile icon.icns string
-setze CFBundleShortVersionString 1.0.0 string; setze CFBundleVersion 1.0.0 string; setze LSUIElement true bool
+setze CFBundleShortVersionString "$NR" string; setze CFBundleVersion "$NR" string; setze LSUIElement true bool
 /usr/libexec/PlistBuddy -c "Delete :ElectronAsarIntegrity" "$P" 2>/dev/null || true
 codesign --force --sign - "$R/glas.node" 2>/dev/null
 codesign --force --deep --sign - "$B" 2>/dev/null && codesign --verify --deep "$B" || sag "FEHLER: Signieren hat nicht geklappt, nichts installiert."
 
-pkill -f "$APP/Contents/MacOS/Claude Island" 2>/dev/null && sleep 1 || true
-rm -rf "$APP"; ditto "$B" "$APP"
+# -a: Beim Update-Knopf läuft dieses Skript unter der Island, und pkill lässt sonst die eigenen Vorfahren aus.
+# Die alte Fassung kommt nur zur Seite, damit bei einem Fehler nicht gar keine Island da ist.
+pkill -a -f "$APP/Contents/MacOS/Claude Island" 2>/dev/null && sleep 1 || true
+[ ! -d "$APP" ] || mv "$APP" "$T/alt.app" 2>/dev/null || { open "$APP"; sag "FEHLER: macOS lässt $APP nicht ersetzen, die bisherige Fassung läuft weiter."; }
+ditto "$B" "$APP" || { rm -rf "$APP"; [ ! -d "$T/alt.app" ] || { mv "$T/alt.app" "$APP"; open "$APP"; }; sag "FEHLER: Kopieren nach $ZIEL hat nicht geklappt."; }
 open "$APP"
 echo "OK: Claude Island läuft ($APP). Oben am Bildschirm stellt sie zwei kurze Fragen, die beantwortet der Nutzer selbst."

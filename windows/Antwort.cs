@@ -42,8 +42,8 @@ namespace ClaudeIsland
             switch (a.Werkzeug)
             {
                 case "Bash": case "PowerShell": a.Text = J.Str(a.Ein, "command"); break;
-                case "Edit": case "Write": a.Text = (a.Werkzeug == "Edit" ? "Datei ändern: " : "Datei schreiben: ") + J.Str(a.Ein, "file_path"); break;
-                case "WebFetch": a.Text = "Webseite lesen: " + J.Str(a.Ein, "url"); break;
+                case "Edit": case "Write": a.Text = (a.Werkzeug == "Edit" ? Wort.S("Datei ändern: ", "Edit file: ") : Wort.S("Datei schreiben: ", "Write file: ")) + J.Str(a.Ein, "file_path"); break;
+                case "WebFetch": a.Text = Wort.S("Webseite lesen: ", "Read web page: ") + J.Str(a.Ein, "url"); break;
             }
             if (string.IsNullOrEmpty(a.Text)) a.Text = a.Werkzeug + " " + new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(a.Ein);
             a.Text = a.Text.Trim();

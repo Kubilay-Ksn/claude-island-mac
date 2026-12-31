@@ -4,6 +4,7 @@
 //   ~/.claude/projects/*/<sitzung>.jsonl   Aufgabenliste, aktueller Schritt, letzte Antwort
 // Übertragen aus Daten.cs der Windows-Fassung.
 const fs = require('fs'), path = require('path');
+const { S } = require('./wort');
 
 const parse = t => { try { const o = JSON.parse(t); return o && typeof o === 'object' ? o : null; } catch { return null; } };
 const str = v => typeof v === 'string' ? v : null;
@@ -19,37 +20,46 @@ const Sprache = {
     ein = ein || {};
     const datei = path.basename(str(ein.file_path) || str(ein.notebook_path) || '');
     switch (n) {
-      case 'Bash': case 'PowerShell': return str(ein.description) || Sprache.kurz(str(ein.command), 90) || 'Führt einen Befehl aus';
-      case 'Edit': case 'NotebookEdit': return 'Bearbeitet ' + datei;
-      case 'Write': return 'Schreibt ' + datei;
-      case 'Read': return 'Liest ' + datei;
-      case 'Glob': case 'Grep': return 'Durchsucht Dateien';
-      case 'WebSearch': return 'Sucht im Web: ' + (Sprache.kurz(str(ein.query), 60) || '');
-      case 'WebFetch': return 'Liest eine Webseite';
-      case 'Agent': case 'Task': return 'Teilaufgabe: ' + (str(ein.description) || 'läuft');
-      case 'Skill': return 'Nutzt Skill ' + (str(ein.skill) || '');
-      case 'ExitPlanMode': return 'Plan ansehen und freigeben';
-      case 'AskUserQuestion': return str((liste(ein.questions)[0] || {}).question) || 'Hat eine Frage';
+      case 'Bash': case 'PowerShell': return str(ein.description) || Sprache.kurz(str(ein.command), 90) || S('Führt einen Befehl aus', 'Running a command');
+      case 'Edit': case 'NotebookEdit': return S('Bearbeitet ', 'Editing ') + datei;
+      case 'Write': return S('Schreibt ', 'Writing ') + datei;
+      case 'Read': return S('Liest ', 'Reading ') + datei;
+      case 'Glob': case 'Grep': return S('Durchsucht Dateien', 'Searching files');
+      case 'WebSearch': return S('Sucht im Web: ', 'Searching the web: ') + (Sprache.kurz(str(ein.query), 60) || '');
+      case 'WebFetch': return S('Liest eine Webseite', 'Reading a web page');
+      case 'Agent': case 'Task': return S('Teilaufgabe: ', 'Subtask: ') + (str(ein.description) || S('läuft', 'running'));
+      case 'Skill': return S('Nutzt Skill ', 'Using skill ') + (str(ein.skill) || '');
+      case 'ExitPlanMode': return S('Plan ansehen und freigeben', 'Review and approve the plan');
+      case 'AskUserQuestion': return str((liste(ein.questions)[0] || {}).question) || S('Hat eine Frage', 'Has a question');
       case 'ToolSearch': return null;
     }
     if (n.startsWith('mcp__ccd_')) return null;
-    if (n.includes('Browser') || n.includes('chrome')) return 'Arbeitet im Browser';
-    if (n.includes('computer-use')) return 'Bedient ein Programm';
-    if (n.startsWith('mcp__')) return 'Nutzt ' + n.slice(n.lastIndexOf('__') + 2).replace(/_/g, ' ');
-    return 'Nutzt ' + n;
+    if (n.includes('Browser') || n.includes('chrome')) return S('Arbeitet im Browser', 'Working in the browser');
+    if (n.includes('computer-use')) return S('Bedient ein Programm', 'Using an app');
+    if (n.startsWith('mcp__')) return S('Nutzt ', 'Using ') + n.slice(n.lastIndexOf('__') + 2).replace(/_/g, ' ');
+    return S('Nutzt ', 'Using ') + n;
   },
   fehler(art, text) {
-    if (art === 'rate_limit') return 'Dein Nutzungslimit ist erreicht.';
-    if (art === 'server_error') return 'Keine Verbindung zu Claude. Prüf dein Internet und schick die Nachricht nochmal.';
-    if (art === 'authentication_failed') return 'Du musst dich bei Claude neu anmelden.';
+    if (art === 'rate_limit') return S('Dein Nutzungslimit ist erreicht.', 'You have reached your usage limit.');
+    if (art === 'server_error') return S('Keine Verbindung zu Claude. Prüf dein Internet und schick die Nachricht nochmal.', 'No connection to Claude. Check your internet and send the message again.');
+    if (art === 'authentication_failed') return S('Du musst dich bei Claude neu anmelden.', 'You need to sign in to Claude again.');
     return text;
   },
-  fazit(t) {
-    if (!t) return { text: '', frage: false };
+  zeilen(t) {
+    if (!t) return [];
     t = t.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1');
     const ohneTitel = t.replace(/^\s*#{1,6}\s.*$/gm, ''); if (ohneTitel.trim()) t = ohneTitel;
     t = t.replace(/^\s*(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '').replace(/\*\*|`/g, '');
-    const z = t.split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('|') && !x.startsWith('---'));
+    return t.split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('|') && !x.startsWith('---'));
+  },
+  // Kurzfassung: die ersten beiden Sätze aus Claudes letzter Antwort, wörtlich. Eine Frage am Ende gehört dazu.
+  zwei(t) {
+    const s = Sprache.zeilen(t).flatMap(x => x.split(/(?<=[^\s\d.][.!?])\s+(?=[\p{Lu}\d„"])/u)).filter(x => x.length > 1); if (!s.length) return '';
+    const wahl = s.slice(0, 2), letzter = s[s.length - 1]; if (letzter.endsWith('?') && !wahl.includes(letzter)) wahl[wahl.length - 1] = letzter;
+    return Sprache.kurz(wahl.join(' '), 300);
+  },
+  fazit(t) {
+    const z = Sprache.zeilen(t);
     if (!z.length) return { text: '', frage: false };
     const letzte = z[z.length - 1];
     if (letzte.endsWith('?')) return { text: Sprache.kurz(letzte.split(/(?<=[.!?])\s+/).pop(), 170), frage: true };
@@ -103,7 +113,7 @@ class Verlauf {
       if (!p) continue;
       if (p.type === 'text') {
         this.letzterText = api ? Sprache.fehler(o.error, p.text) : p.text;
-        if (!api) { this.fehler = false; this.aktion = 'Schreibt eine Antwort'; }
+        if (!api) { this.fehler = false; this.aktion = S('Schreibt eine Antwort', 'Writing an answer'); }
       } else if (p.type === 'tool_use') {
         this.fehler = false;
         const name = p.name || '', id = p.id || '';
@@ -124,7 +134,7 @@ class Verlauf {
         if (p.type === 'tool_result') {
           ergebnis = true;
           const id = p.tool_use_id, war = this.offen.get(id);
-          if (war && (war[0] === 'AskUserQuestion' || war[0] === 'ExitPlanMode')) this.aktion = 'Denkt nach';
+          if (war && (war[0] === 'AskUserQuestion' || war[0] === 'ExitPlanMode')) this.aktion = S('Denkt nach', 'Thinking');
           this.offen.delete(id);
           const neu = this.neueTasks.get(id);
           if (neu) {
@@ -143,7 +153,7 @@ class Verlauf {
     if (o.origin && o.origin.kind !== 'human') return;
     // Neuer Auftrag: alles Alte zurücksetzen
     this.schritte = []; this.offen.clear(); this.neueTasks.clear();
-    this.aktion = 'Denkt nach'; this.letzterText = null; this.fehler = this.abgebrochen = false; this.prompt = text;
+    this.aktion = S('Denkt nach', 'Thinking'); this.letzterText = null; this.fehler = this.abgebrochen = false; this.prompt = text;
     const d = Date.parse(o.timestamp); if (d) this.beginn = d;
   }
 
@@ -163,7 +173,7 @@ class Verlauf {
       this.schritte = s; return true;
     }
     if (name === 'TodoWrite') { this.schritte = aus('todos'); return true; }
-    if (name === 'TaskCreate') { const n = { text: str(ein.subject) || 'Aufgabe', status: 'pending' }; this.schritte = [...this.schritte, n]; this.neueTasks.set(id, n); return true; }
+    if (name === 'TaskCreate') { const n = { text: str(ein.subject) || S('Aufgabe', 'Task'), status: 'pending' }; this.schritte = [...this.schritte, n]; this.neueTasks.set(id, n); return true; }
     if (name === 'TaskUpdate') {
       if (ein.status) this.schritte = this.schritte.filter(x => x.id !== String(ein.taskId) || ein.status !== 'deleted').map(x => x.id === String(ein.taskId) ? { ...x, status: ein.status } : x);
       return true;
@@ -288,10 +298,10 @@ class Beobachter {
     a.titel = t || (platzhalter ? Sprache.kurz(v.prompt, 60) : s.name) || s.name || 'Claude';
     if (zustand === 'wartet') {
       const o = v.wartendes(), name = o && o[0];
-      a.warteArt = name === 'AskUserQuestion' ? 'Claude hat eine Frage' : name === 'ExitPlanMode' ? 'Plan ist bereit' : s.wartetAuf === 'permission prompt' ? 'Claude braucht deine Freigabe' : 'Claude wartet auf dich';
-      a.detail = o ? Sprache.kurz(o[1], 170) : 'Öffne die Sitzung, um weiterzumachen.';
-    } else if (zustand === 'arbeitet') a.detail = Sprache.kurz(v.aktion, 110) || 'Denkt nach';
-    else { const f = Sprache.fazit(v.letzterText); a.detail = f.text; a.frage = f.frage; }
+      a.warteArt = name === 'AskUserQuestion' ? S('Claude hat eine Frage', 'Claude has a question') : name === 'ExitPlanMode' ? S('Plan ist bereit', 'Plan is ready') : s.wartetAuf === 'permission prompt' ? S('Claude braucht deine Freigabe', 'Claude needs your approval') : S('Claude wartet auf dich', 'Claude is waiting for you');
+      a.detail = o ? Sprache.kurz(o[1], 170) : S('Öffne die Sitzung, um weiterzumachen.', 'Open the session to continue.');
+    } else if (zustand === 'arbeitet') a.detail = Sprache.kurz(v.aktion, 110) || S('Denkt nach', 'Thinking');
+    else { const f = Sprache.fazit(v.letzterText); a.detail = f.text; a.frage = f.frage; if (zustand === 'fertig') a.kurz = Sprache.zwei(v.letzterText); }
     if (zustand === 'fertig' && !a.frage) a.schritte = a.schritte.map(x => x.status === 'in_progress' ? { ...x, status: 'completed' } : x);
     return a;
   }

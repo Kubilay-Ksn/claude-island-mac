@@ -1,5 +1,6 @@
 #!/bin/bash
 # Entfernt Claude Island samt Hook und Autostart.
+launchctl bootout "gui/$(id -u)/studio.kskn.claude-island" 2>/dev/null
 for a in "/Applications/Claude Island.app" "$HOME/Applications/Claude Island.app"; do
   [ -d "$a" ] || continue
   pkill -f "$a/Contents/MacOS/Claude Island"; sleep 1

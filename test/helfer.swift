@@ -7,6 +7,12 @@ if a[1] == "klick" {
     ev(.mouseMoved, CGPoint(x: p.x + 3, y: p.y)); usleep(400_000); ev(.mouseMoved, p); usleep(400_000)
     ev(.leftMouseDown, p); usleep(60_000); ev(.leftMouseUp, p); usleep(300_000)
     ev(.mouseMoved, CGPoint(x: 20, y: 500)); usleep(100_000)
+} else if a[1] == "auftrag" {
+    // Kürzel ⌃⌥I drücken, Text tippen, Enter
+    let q = CGEventSource(stateID: .hidSystemState)
+    func taste(_ c: CGKeyCode, _ f: CGEventFlags = [], _ t: String? = nil) { for an in [true, false] { let e = CGEvent(keyboardEventSource: q, virtualKey: c, keyDown: an)!; e.flags = f; if let t = t { let u = Array(t.utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: u) }; e.post(tap: .cghidEventTap); usleep(30_000) } }
+    if !a[2].isEmpty { taste(34, [.maskControl, .maskAlternate]); usleep(1_500_000) }; for z in a[2] { taste(0, [], String(z)) }
+    usleep(500_000); if a.count > 3 { taste(36) }
 } else if a[1] == "farben" {
     // farben <bild> <y> <x0> <x1>: wie stark ändert sich die Farbe entlang einer Linie (Punkte, bezogen auf 1024er Breite)? 0 = einfarbig
     let b = NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: a[2])))!, f = Double(b.pixelsWide) / Double(NSScreen.main!.frame.width)
