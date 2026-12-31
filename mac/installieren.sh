@@ -30,7 +30,10 @@ setze CFBundleShortVersionString "$NR" string; setze CFBundleVersion "$NR" strin
 codesign --force --sign - "$R/glas.node" 2>/dev/null
 codesign --force --deep --sign - "$B" 2>/dev/null && codesign --verify --deep "$B" || sag "FEHLER: Signieren hat nicht geklappt, nichts installiert."
 
-pkill -f "$APP/Contents/MacOS/Claude Island" 2>/dev/null && sleep 1 || true
-rm -rf "$APP"; ditto "$B" "$APP"
+# -a: Beim Update-Knopf läuft dieses Skript unter der Island, und pkill lässt sonst die eigenen Vorfahren aus.
+# Die alte Fassung kommt nur zur Seite, damit bei einem Fehler nicht gar keine Island da ist.
+pkill -a -f "$APP/Contents/MacOS/Claude Island" 2>/dev/null && sleep 1 || true
+[ ! -d "$APP" ] || mv "$APP" "$T/alt.app" 2>/dev/null || { open "$APP"; sag "FEHLER: macOS lässt $APP nicht ersetzen, die bisherige Fassung läuft weiter."; }
+ditto "$B" "$APP" || { rm -rf "$APP"; [ ! -d "$T/alt.app" ] || { mv "$T/alt.app" "$APP"; open "$APP"; }; sag "FEHLER: Kopieren nach $ZIEL hat nicht geklappt."; }
 open "$APP"
 echo "OK: Claude Island läuft ($APP). Oben am Bildschirm stellt sie zwei kurze Fragen, die beantwortet der Nutzer selbst."

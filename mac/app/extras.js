@@ -97,7 +97,7 @@ class Neuheit {
   }
   // Lädt die neue Fassung und richtet sie ein, danach startet die Island neu. Klappt etwas nicht, läuft die alte einfach weiter.
   hole() {
-    const t = 'set -e; o="$(mktemp -d)"; trap \'rm -rf "$o"\' EXIT; /usr/bin/curl -fsSL --retry 2 "$1" | /usr/bin/tar -xz -C "$o" --strip-components 1; /bin/bash "$o/mac/installieren.sh"';
+    const t = 'set -e; o="$(mktemp -d)"; trap \'rm -rf "$o"\' EXIT; /usr/bin/curl -fsSL --retry 2 "$1" | /usr/bin/tar -xz -C "$o" --strip-components 1; /bin/bash "$o/mac/installieren.sh" > "$HOME/.claude-island/update.txt" 2>&1';
     spawn('/bin/bash', ['-c', t, 'update', `https://github.com/${ORT}/archive/refs/${this.zweig}.tar.gz`], { detached: true, stdio: 'ignore', cwd: os.tmpdir() }).on('error', () => { }).unref();
   }
 }

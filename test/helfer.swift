@@ -11,7 +11,7 @@ if a[1] == "klick" {
     // Kürzel ⌃⌥I drücken, Text tippen, Enter
     let q = CGEventSource(stateID: .hidSystemState)
     func taste(_ c: CGKeyCode, _ f: CGEventFlags = [], _ t: String? = nil) { for an in [true, false] { let e = CGEvent(keyboardEventSource: q, virtualKey: c, keyDown: an)!; e.flags = f; if let t = t { let u = Array(t.utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: u) }; e.post(tap: .cghidEventTap); usleep(30_000) } }
-    taste(34, [.maskControl, .maskAlternate]); usleep(1_500_000); for z in a[2] { taste(0, [], String(z)) }
+    if !a[2].isEmpty { taste(34, [.maskControl, .maskAlternate]); usleep(1_500_000) }; for z in a[2] { taste(0, [], String(z)) }
     usleep(500_000); if a.count > 3 { taste(36) }
 } else if a[1] == "farben" {
     // farben <bild> <y> <x0> <x1>: wie stark ändert sich die Farbe entlang einer Linie (Punkte, bezogen auf 1024er Breite)? 0 = einfarbig

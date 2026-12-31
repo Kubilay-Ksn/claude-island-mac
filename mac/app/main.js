@@ -200,7 +200,7 @@ async function schicke(text) {
 }
 
 // ---------- Tropfen ----------
-const bewegt = () => { try { return !systemPreferences.getAnimationSettings().prefersReducedMotion; } catch { return true; } };
+const bewegt = () => { try { return !!probe || !systemPreferences.getAnimationSettings().prefersReducedMotion; } catch { return true; } };
 const tropftLaut = () => config.ton && config.tropfen && !fokus();
 function tropfen(name, bild) {
   if (tropftLaut()) ton(name === 'Start' ? 'start' : 'ende');
