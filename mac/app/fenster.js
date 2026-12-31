@@ -140,7 +140,7 @@ function zeige(s) {
   else if (s.modus === 'kompakt' && s.aufgaben[0].zustand === 'wartet') { if (leuchte.className !== 'dauer') licht('dauer', 'wartet'); }
   else if (s.modus !== 'meldung' || z === 'arbeitet') licht('', '');
 }
-window.bruecke.empfange(s => { if (s.ton) klang(s.ton); else zeige(s); });
+window.bruecke.empfange(zeige);
 setInterval(() => uhren.forEach(f => f()), 1000);
 
 // ---------- Maus ----------
@@ -154,13 +154,4 @@ addEventListener('mousedown', e => { if (e.button) return; gezogen = false; grif
 addEventListener('mousemove', e => { if (griff !== null && Math.abs(e.screenX - griff) > 6) gezogen = true; });
 addEventListener('mouseup', e => { if (griff !== null && Math.abs(e.screenX - griff) > 6) gezogen = true; griff = null; window.bruecke.tu('los'); });
 addEventListener('error', e => window.bruecke.tu('fehler', e.message + ' ' + e.filename + ':' + e.lineno));
-
-// ---------- Klang ----------
-let audio;
-function klang(art) {
-  try {
-    audio = audio || new AudioContext(); audio.resume(); const [toene, abstand] = art === 'fertig' ? [[659.3, 987.8], .11] : [[880, 1174.7, 880], .13];
-    toene.forEach((f, i) => { for (const [mal, laut] of [[1, .2], [2, .05]]) { const t = audio.currentTime + .03 + i * abstand, o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f * mal; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(laut, t + .005); g.gain.exponentialRampToValueAtTime(.0005, t + .7); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .75); } });
-  } catch { }
-}
 window.bruecke.tu('bereit');

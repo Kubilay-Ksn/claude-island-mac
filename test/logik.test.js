@@ -60,3 +60,8 @@ test('macOS-Ausgaben lesen', () => {
   assert.deepEqual(ausLsappinfo('"Finder" ASN:0x0-0x1d01d:\n    bundleID="com.apple.finder"\n    bundle path="/System/Library/CoreServices/Finder.app"\n'), { pfad: '/System/Library/CoreServices/Finder.app', id: 'com.apple.finder' });
   assert(Autostart.text('/Applications/A & B.app').includes('A &amp; B'));
 });
+
+test('Töne: gültige WAV-Datei, hörbar, ohne Übersteuern', () => {
+  const { wav } = require('../mac/app/ton');
+  for (const art of ['fertig', 'braucht']) { const b = wav(art); let max = 0; for (let i = 44; i < b.length; i += 2) max = Math.max(max, Math.abs(b.readInt16LE(i))); assert.equal(b.readUInt32LE(40), b.length - 44); assert.ok(max > 5000 && max < 32000); }
+});

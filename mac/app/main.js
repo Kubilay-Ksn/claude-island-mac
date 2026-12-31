@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, powerMonitor } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os');
-const { Beobachter } = require('./daten'), { Annahme, Eintrag } = require('./antwort'), { Umgebung, Autostart, programm } = require('./umgebung');
+const { Beobachter } = require('./daten'), { Annahme, Eintrag } = require('./antwort'), { Umgebung, Autostart, programm } = require('./umgebung'), { spiele } = require('./ton');
 
 const MAC = process.platform === 'darwin', BREITE = 460, HOEHE = 600, RAND = 8;
 const heim = os.homedir(), ordner = path.join(heim, '.claude-island');
@@ -81,7 +81,7 @@ function ueberholt(m) {
 function melde(a) {
   if (pause || umgebung.vorne(a)) return;
   schlange.push({ nr: ++meldungNr, a, kopf: kopf(a), text: a.detail, dauer: a.zustand === 'fertig' ? 7 : 10 });
-  if (config.ton && fenster) fenster.webContents.send('stand', { ton: a.zustand === 'fertig' ? 'fertig' : 'braucht' });
+  if (config.ton) spiele(a.zustand === 'fertig' ? 'fertig' : 'braucht', ordner);
 }
 const hinweis = (k, t) => schlange.push({ nr: ++meldungNr, kopf: k, text: t, dauer: 6 });
 
@@ -184,7 +184,7 @@ function mausTakt() {
 function baueMenue() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Ton', type: 'checkbox', checked: config.ton, click: i => { config.ton = i.checked; speichere(); if (i.checked) fenster.webContents.send('stand', { ton: 'fertig' }); } },
+    { label: 'Ton', type: 'checkbox', checked: config.ton, click: i => { config.ton = i.checked; speichere(); if (i.checked) spiele('fertig', ordner); } },
     { label: 'Meldungen pausieren', type: 'checkbox', checked: pause, click: i => { pause = i.checked; } },
     { label: 'Antworten per Knopf', type: 'checkbox', checked: Eintrag.an(einstellungen), click: i => schalteHook(i.checked) },
     { label: 'Beim Anmelden starten', type: 'checkbox', checked: Autostart.an(), click: i => { schalteAutostart(i.checked); baueMenue(); } },
@@ -205,10 +205,11 @@ else app.whenReady().then(() => {
   fenster = new BrowserWindow({
     width: BREITE, height: HOEHE, show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
     skipTaskbar: true, focusable: false, acceptFirstMouse: true, roundedCorners: false, title: 'Claude Island', ...(MAC ? { type: 'panel' } : {}),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false }
   });
   fenster.setAlwaysOnTop(true, 'screen-saver');
   if (MAC) fenster.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  fenster.webContents.session.setPermissionRequestHandler((w, p, ok) => ok(false));
   fenster.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); fenster.webContents.on('will-navigate', e => e.preventDefault());
   fenster.webContents.on('render-process-gone', (e, d) => { notiz('ANZEIGE weg ' + d.reason); bereit = false; signatur = ''; fenster.reload(); });
   platziere(); ladeGlas();
