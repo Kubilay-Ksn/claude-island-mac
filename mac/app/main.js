@@ -10,7 +10,7 @@ const heim = os.homedir(), ordner = path.join(heim, '.claude-island');
 const claude = process.env.CLAUDE_CONFIG_DIR || path.join(heim, '.claude'), einstellungen = path.join(claude, 'settings.json');
 fs.mkdirSync(ordner, { recursive: true, mode: 0o700 }); try { fs.chmodSync(ordner, 0o700); } catch { }
 const configPfad = path.join(ordner, 'einstellungen.json'), logPfad = path.join(ordner, 'log.txt');
-let config = { ton: true, lage: .5, gefragt: 0, prisma: false, schnell: true, limit: true, kurz: true, tropfen: true, klang: 'tief', notch: false, sprache: null, rueckblick: true, updates: true, gemeldet: '', fokusBis: 0 }; try { config = { ...config, ...JSON.parse(fs.readFileSync(configPfad, 'utf8')) }; } catch { }
+let config = { ton: true, lage: .5, gefragt: 0, prisma: true, schnell: true, limit: true, kurz: true, tropfen: true, klang: 'tief', notch: false, sprache: null, rueckblick: true, updates: true, gemeldet: '', fokusBis: 0 }; try { config = { ...config, ...JSON.parse(fs.readFileSync(configPfad, 'utf8')) }; } catch { }
 if (!(config.lage >= 0 && config.lage <= 1)) config.lage = .5;
 const spracheWaehlen = () => { let l = 'en'; try { l = app.getPreferredSystemLanguages()[0] || l; } catch { } Wort.setze((config.sprache || l.slice(0, 2)) !== 'de'); };
 const speichere = () => { try { fs.writeFileSync(configPfad, JSON.stringify(config)); } catch { } };

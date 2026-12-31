@@ -20,7 +20,7 @@ Sitz busy; Start-Sleep 4
 [IO.File]::WriteAllText("$w\q.json", '{"session_id":"abc","tool_name":"Bash","tool_input":{"command":"npm test"}}')
 $h = Start-Process cmd "/c type `"$w\q.json`" | `"$exe`" --hook --pipe probe > `"$w\a.txt`"" -PassThru -WindowStyle Hidden
 Start-Sleep 1; Sitz waiting; Start-Sleep 3; [IO.File]::WriteAllText("$d\antwort", 'nein'); Start-Sleep 3
-Ok 'Antwort kommt bei Claude an' ((Get-Content "$w\a.txt" -Raw) -like '*"behavior":"deny"*')
+Ok 'Prism Wrap ist Standard' ((Get-Content "$d\log.txt" -Raw) -like '*GLASWAHL Prisma*'); Ok 'Antwort kommt bei Claude an' ((Get-Content "$w\a.txt" -Raw) -like '*"behavior":"deny"*')
 # Prisma-Glas vor buntem Grund: Menü auf, Kante liest den Bildschirm ohne die Island selbst
 Stop-Process $p.Id -Force; Start-Sleep 1; [IO.File]::WriteAllText("$d\einstellungen.json", '{"ton":false,"prisma":true,"lage":0.5}')
 $neu = [DateTime]::UtcNow; [IO.File]::WriteAllText("$w\.claude.json", "{`"cachedUsageUtilization`":{`"fetchedAtMs`":$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()),`"utilization`":{`"five_hour`":{`"utilization`":42,`"resets_at`":`"$($neu.AddHours(2).ToString('o'))`"},`"seven_day`":{`"utilization`":17.5,`"resets_at`":`"$($neu.AddDays(3).ToString('o'))`"}}}}")
